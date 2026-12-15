@@ -1,0 +1,2901 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CRASH CHESS // Arcade Modded Edition</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:ital,wght@0,500;0,700;1,700&family=Inter:wght@400;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg-dark: #090b10;
+      --panel-bg: #121622;
+      --accent-red: #ff2e55;
+      --accent-blue: #00d2ff;
+      --accent-yellow: #ffd60a;
+      --accent-green: #00f59b;
+      --accent-purple: #b537f2;
+    }
+
+    body {
+      font-family: 'Inter', sans-serif;
+      background-color: var(--bg-dark);
+      color: #f8fafc;
+      overflow-x: hidden;
+      user-select: none;
+    }
+
+    .font-arcade {
+      font-family: 'Chakra Petch', sans-serif;
+    }
+
+    /* Screen Shake Animations */
+    @keyframes crash-shake {
+      0%, 100% { transform: translate(0, 0) rotate(0deg); }
+      15% { transform: translate(-8px, 6px) rotate(-1.2deg); }
+      30% { transform: translate(8px, -6px) rotate(1.2deg); }
+      45% { transform: translate(-6px, -4px) rotate(-0.8deg); }
+      60% { transform: translate(6px, 4px) rotate(0.8deg); }
+      75% { transform: translate(-3px, 2px) rotate(-0.4deg); }
+    }
+
+    @keyframes mega-shake {
+      0%, 100% { transform: translate(0, 0) scale(1); }
+      20% { transform: translate(-14px, 10px) scale(1.02) rotate(-2deg); }
+      40% { transform: translate(14px, -10px) scale(1.02) rotate(2deg); }
+      60% { transform: translate(-10px, -8px) scale(1.01) rotate(-1.5deg); }
+      80% { transform: translate(8px, 8px) scale(1.01) rotate(1deg); }
+    }
+
+    .animate-shake {
+      animation: crash-shake 0.38s cubic-bezier(.36,.07,.19,.97) both;
+    }
+
+    .animate-mega-shake {
+      animation: mega-shake 0.55s cubic-bezier(.36,.07,.19,.97) both;
+    }
+
+    /* Impact Flash */
+    @keyframes flash-burst {
+      0% { opacity: 0.75; }
+      100% { opacity: 0; }
+    }
+    .impact-flash {
+      animation: flash-burst 0.35s ease-out forwards;
+    }
+
+    /* Piece Bounce & Slam */
+    @keyframes slam-in {
+      0% { transform: scale(1.65) translateY(-16px); }
+      65% { transform: scale(0.9) translateY(2px); }
+      100% { transform: scale(1) translateY(0); }
+    }
+    .piece-slam {
+      animation: slam-in 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    /* Custom Scrollbar */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #0d111a;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #283149;
+      border-radius: 999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #3d4b6e;
+    }
+
+    /* Board Grid & Tiles */
+    .board-grid {
+      display: grid;
+      grid-template-columns: repeat(8, minmax(0, 1fr));
+      grid-template-rows: repeat(8, minmax(0, 1fr));
+      aspect-ratio: 1 / 1;
+    }
+
+    .tile-light {
+      background-color: #242b3d;
+    }
+    .tile-dark {
+      background-color: #171c28;
+    }
+
+    .tile-selected {
+      box-shadow: inset 0 0 0 3px #ffd60a, 0 0 15px rgba(255, 214, 10, 0.5);
+      background-color: rgba(255, 214, 10, 0.22) !important;
+    }
+
+    .tile-last-move {
+      background-color: rgba(0, 210, 255, 0.16) !important;
+    }
+
+    .tile-check {
+      background: radial-gradient(circle, rgba(255,46,85,0.7) 0%, rgba(255,46,85,0.2) 75%) !important;
+      box-shadow: inset 0 0 12px #ff2e55;
+    }
+
+    .tile-target-card {
+      box-shadow: inset 0 0 0 3px #b537f2;
+      background-color: rgba(181, 55, 242, 0.25) !important;
+      cursor: crosshair !important;
+    }
+
+    /* UNO Auras */
+    .uno-red { box-shadow: 0 0 0 2.5px #ff2e55, 0 0 10px rgba(255, 46, 85, 0.7); }
+    .uno-blue { box-shadow: 0 0 0 2.5px #00d2ff, 0 0 10px rgba(0, 210, 255, 0.7); }
+    .uno-green { box-shadow: 0 0 0 2.5px #00f59b, 0 0 10px rgba(0, 245, 155, 0.7); }
+    .uno-yellow { box-shadow: 0 0 0 2.5px #ffd60a, 0 0 10px rgba(255, 214, 10, 0.7); }
+
+    /* Frozen Ice Overlay */
+    .frozen-piece {
+      filter: drop-shadow(0 0 6px #38bdf8) brightness(1.15);
+    }
+
+    /* Card Hover Lift */
+    .action-card {
+      transition: transform 0.18s ease, box-shadow 0.18s ease;
+    }
+    .action-card:hover:not(:disabled) {
+      transform: translateY(-6px) scale(1.03);
+      box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.6);
+    }
+
+    /* Floating Banner Callout */
+    @keyframes callout-pop {
+      0% { transform: translate(-50%, -50%) scale(0.4) rotate(-6deg); opacity: 0; }
+      20% { transform: translate(-50%, -50%) scale(1.12) rotate(2deg); opacity: 1; }
+      80% { transform: translate(-50%, -50%) scale(1) rotate(0deg); opacity: 1; }
+      100% { transform: translate(-50%, -65%) scale(0.95); opacity: 0; }
+    }
+    .callout-anim {
+      animation: callout-pop 1.35s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col bg-[#090b10] text-slate-100">
+
+  <!-- Particle Canvas Overlay -->
+  <canvas id="fx-canvas" class="fixed inset-0 pointer-events-none z-50"></canvas>
+
+  <!-- Screen Flash Overlay -->
+  <div id="screen-flash" class="fixed inset-0 pointer-events-none z-40 opacity-0 bg-white"></div>
+
+  <!-- Center Callout Banner (e.g., "CRASH!", "UNO SKIP!", "DOMAIN EXPANSION!") -->
+  <div id="callout-container" class="fixed inset-0 pointer-events-none z-50 overflow-hidden"></div>
+
+  <!-- ==================== TITLE SCREEN MODAL ==================== -->
+  <div id="title-screen" class="fixed inset-0 z-40 bg-[#090b10]/95 backdrop-blur-md flex items-center justify-center p-4 overflow-y-auto">
+    <div class="max-w-3xl w-full bg-[#121622] border border-slate-800 rounded-3xl p-6 sm:p-8 shadow-2xl relative overflow-hidden my-auto">
+      <!-- Decorative top glow -->
+      <div class="absolute -top-24 -left-24 w-64 h-64 bg-rose-600/20 rounded-full blur-3xl pointer-events-none"></div>
+      <div class="absolute -bottom-24 -right-24 w-64 h-64 bg-cyan-500/20 rounded-full blur-3xl pointer-events-none"></div>
+
+      <div class="text-center mb-6 relative">
+        <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-rose-500/15 border border-rose-500/30 text-rose-400 text-xs font-bold tracking-widest uppercase mb-3">
+          <span>⚡</span> High-Impact Tactical Chaos
+        </div>
+        <h1 class="font-arcade text-4xl sm:text-6xl font-bold tracking-tight italic bg-gradient-to-r from-amber-300 via-rose-500 to-cyan-400 bg-clip-text text-transparent drop-shadow">
+          CRASH CHESS
+        </h1>
+        <p class="text-slate-400 text-sm sm:text-base mt-2 max-w-xl mx-auto">
+          Shatter pieces with arcade physics, stack chaotic rule-breaking mods, and unleash anime ultimates on the 8×8 arena.
+        </p>
+      </div>
+
+      <!-- Mode Selection -->
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-4">
+        <button id="btn-mode-ai" onclick="setGameMode('ai')" class="p-3.5 rounded-2xl border-2 border-cyan-400 bg-cyan-500/15 text-left transition flex items-center justify-between">
+          <div>
+            <div class="font-arcade font-bold text-lg text-white">🤖 VS ARCADE AI</div>
+            <div class="text-xs text-slate-300">Battle a rated tactical bot</div>
+          </div>
+          <span class="w-4 h-4 rounded-full bg-cyan-400 shadow-[0_0_10px_#00d2ff]"></span>
+        </button>
+        <button id="btn-mode-pvp" onclick="setGameMode('pvp')" class="p-3.5 rounded-2xl border-2 border-slate-700 bg-slate-800/50 text-left transition flex items-center justify-between hover:border-slate-600">
+          <div>
+            <div class="font-arcade font-bold text-lg text-white">⚔️ 2P LOCAL VERSUS</div>
+            <div class="text-xs text-slate-400">Pass & play chaos on one screen</div>
+          </div>
+          <span class="w-4 h-4 rounded-full bg-slate-600"></span>
+        </button>
+      </div>
+
+      <!-- Bot Elo Rating Selector (Visible when VS AI is selected) -->
+      <div id="title-elo-section" class="mb-6 p-4 rounded-2xl border border-cyan-500/35 bg-slate-900/80 transition-all">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-2.5">
+          <div>
+            <span class="font-arcade text-xs uppercase tracking-wider text-cyan-300 font-bold">🎯 Bot Strength (Elo Rating)</span>
+            <p id="title-elo-desc" class="text-[11px] text-slate-400 mt-0.5">1200 Elo • Club Player — 1-ply tactical evaluation & smart mod play</p>
+          </div>
+          <div class="flex items-center gap-1.5 bg-slate-950 px-3 py-1 rounded-xl border border-cyan-500/40">
+            <span id="title-elo-value" class="font-arcade text-lg font-bold text-cyan-300">1200</span>
+            <span class="text-[10px] font-bold text-slate-400 uppercase">ELO</span>
+          </div>
+        </div>
+
+        <!-- Preset Tier Pills -->
+        <div class="grid grid-cols-3 sm:grid-cols-6 gap-1.5 mb-3">
+          <button type="button" onclick="setBotElo(400)" data-elo-preset="400" class="elo-preset-btn py-1.5 px-2 rounded-xl border border-slate-700 bg-slate-800/80 text-center transition hover:border-cyan-400">
+            <div class="font-arcade font-bold text-xs text-white">400</div>
+            <div class="text-[9px] text-slate-400 truncate">Beginner</div>
+          </button>
+          <button type="button" onclick="setBotElo(800)" data-elo-preset="800" class="elo-preset-btn py-1.5 px-2 rounded-xl border border-slate-700 bg-slate-800/80 text-center transition hover:border-cyan-400">
+            <div class="font-arcade font-bold text-xs text-white">800</div>
+            <div class="text-[9px] text-slate-400 truncate">Casual</div>
+          </button>
+          <button type="button" onclick="setBotElo(1200)" data-elo-preset="1200" class="elo-preset-btn py-1.5 px-2 rounded-xl border-2 border-cyan-400 bg-cyan-500/20 text-center transition">
+            <div class="font-arcade font-bold text-xs text-cyan-200">1200</div>
+            <div class="text-[9px] text-cyan-300 truncate">Club</div>
+          </button>
+          <button type="button" onclick="setBotElo(1600)" data-elo-preset="1600" class="elo-preset-btn py-1.5 px-2 rounded-xl border border-slate-700 bg-slate-800/80 text-center transition hover:border-cyan-400">
+            <div class="font-arcade font-bold text-xs text-white">1600</div>
+            <div class="text-[9px] text-slate-400 truncate">Tactician</div>
+          </button>
+          <button type="button" onclick="setBotElo(2000)" data-elo-preset="2000" class="elo-preset-btn py-1.5 px-2 rounded-xl border border-slate-700 bg-slate-800/80 text-center transition hover:border-cyan-400">
+            <div class="font-arcade font-bold text-xs text-white">2000</div>
+            <div class="text-[9px] text-slate-400 truncate">Master</div>
+          </button>
+          <button type="button" onclick="setBotElo(2400)" data-elo-preset="2400" class="elo-preset-btn py-1.5 px-2 rounded-xl border border-slate-700 bg-slate-800/80 text-center transition hover:border-cyan-400">
+            <div class="font-arcade font-bold text-xs text-white">2400</div>
+            <div class="text-[9px] text-slate-400 truncate">GM</div>
+          </button>
+        </div>
+
+        <!-- Custom Elo Slider (400 - 2400, step 100) -->
+        <div class="flex items-center gap-3">
+          <button type="button" onclick="stepBotElo(-100)" class="w-7 h-7 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-bold text-slate-200 flex items-center justify-center">−</button>
+          <input id="title-elo-slider" type="range" min="400" max="2400" step="100" value="1200" oninput="setBotElo(this.value)" class="flex-1 accent-cyan-400 cursor-pointer h-2 bg-slate-800 rounded-lg" />
+          <button type="button" onclick="stepBotElo(100)" class="w-7 h-7 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-bold text-slate-200 flex items-center justify-center">+</button>
+        </div>
+      </div>
+
+      <!-- Stackable Mods Selector -->
+      <div class="mb-6">
+        <div class="flex items-center justify-between mb-3">
+          <h2 class="font-arcade text-sm uppercase tracking-wider text-slate-300 font-bold">Toggleable Chaos Mods (Stack Any!)</h2>
+          <button onclick="toggleAllMods()" class="text-xs font-semibold text-amber-400 hover:text-amber-300 underline">Toggle All Chaos</button>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3" id="title-mods-grid">
+          <!-- Mod 1: Draw Card -->
+          <div onclick="toggleMod('drawCard')" id="title-mod-drawCard" class="cursor-pointer p-4 rounded-2xl border border-slate-700 bg-slate-900/70 hover:border-purple-400 transition flex items-start gap-3">
+            <div class="text-2xl bg-purple-500/20 p-2.5 rounded-xl border border-purple-500/30">🃏</div>
+            <div class="flex-1">
+              <div class="flex items-center justify-between">
+                <span class="font-arcade font-bold text-purple-300">DRAW CARD MOD</span>
+                <span class="mod-badge text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-800 text-slate-400">OFF</span>
+              </div>
+              <p class="text-xs text-slate-400 mt-1">Draw action cards each turn: Meteor Strike, Teleport, Freeze, Shield, Double Move & Promotion Rush!</p>
+            </div>
+          </div>
+
+          <!-- Mod 2: UNO -->
+          <div onclick="toggleMod('uno')" id="title-mod-uno" class="cursor-pointer p-4 rounded-2xl border border-slate-700 bg-slate-900/70 hover:border-rose-400 transition flex items-start gap-3">
+            <div class="text-2xl bg-rose-500/20 p-2.5 rounded-xl border border-rose-500/30">🌈</div>
+            <div class="flex-1">
+              <div class="flex items-center justify-between">
+                <span class="font-arcade font-bold text-rose-300">UNO RULES MOD</span>
+                <span class="mod-badge text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-800 text-slate-400">OFF</span>
+              </div>
+              <p class="text-xs text-slate-400 mt-1">Pieces carry Red/Blue/Green/Yellow auras! Match Active Color or last piece type. Captures trigger Reverse, Skip, +2 & Wild!</p>
+            </div>
+          </div>
+
+          <!-- Mod 3: Anime Roster -->
+          <div onclick="toggleMod('anime')" id="title-mod-anime" class="cursor-pointer p-4 rounded-2xl border border-slate-700 bg-slate-900/70 hover:border-cyan-400 transition flex items-start gap-3">
+            <div class="text-2xl bg-cyan-500/20 p-2.5 rounded-xl border border-cyan-500/30">⚡</div>
+            <div class="flex-1">
+              <div class="flex items-center justify-between">
+                <span class="font-arcade font-bold text-cyan-300">ANIME ROSTER</span>
+                <span class="mod-badge text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-800 text-slate-400">OFF</span>
+              </div>
+              <p class="text-xs text-slate-400 mt-1">Assigns random anime heroes (Gojo, Naruto, Luffy, Levi, Goku) with passive shields & active ultimate skills!</p>
+            </div>
+          </div>
+
+          <!-- Mod 4: King's Brawl -->
+          <div onclick="toggleMod('kingsBrawl')" id="title-mod-kingsBrawl" class="cursor-pointer p-4 rounded-2xl border border-slate-700 bg-slate-900/70 hover:border-amber-400 transition flex items-start gap-3">
+            <div class="text-2xl bg-amber-500/20 p-2.5 rounded-xl border border-amber-500/30">👑</div>
+            <div class="flex-1">
+              <div class="flex items-center justify-between">
+                <span class="font-arcade font-bold text-amber-300">KING'S BRAWL</span>
+                <span class="mod-badge text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-800 text-slate-400">OFF</span>
+              </div>
+              <p class="text-xs text-slate-400 mt-1">ALL 32 pieces become Kings! 1-tile brawl chaos where the win condition is Last King Standing.</p>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Start Button -->
+      <button onclick="startMatch()" class="w-full py-4 rounded-2xl font-arcade text-xl font-bold tracking-wider uppercase bg-gradient-to-r from-rose-500 via-amber-500 to-cyan-500 text-slate-950 shadow-lg hover:brightness-110 active:scale-[0.99] transition">
+        💥 LAUNCH CRASH MATCH
+      </button>
+    </div>
+  </div>
+
+  <!-- ==================== TOP ARCADE HEADER ==================== -->
+  <header class="bg-[#121622] border-b border-slate-800 px-3 sm:px-6 py-2.5 flex flex-wrap items-center justify-between gap-2 z-20">
+    <div class="flex items-center gap-3">
+      <button onclick="openTitleScreen()" class="font-arcade text-xl sm:text-2xl font-bold italic bg-gradient-to-r from-amber-300 via-rose-500 to-cyan-400 bg-clip-text text-transparent">
+        CRASH CHESS
+      </button>
+      <span id="mode-pill" class="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-cyan-500/15 text-cyan-300 border border-cyan-500/30">
+        VS AI
+      </span>
+    </div>
+
+    <!-- Active Mod Quick-Toggle Pills -->
+    <div class="flex items-center gap-1.5 flex-wrap">
+      <button onclick="toggleModInGame('drawCard')" id="hud-mod-drawCard" class="px-2.5 py-1 rounded-xl text-xs font-bold border border-slate-700 bg-slate-800/80 text-slate-400 hover:border-purple-400 transition">
+        🃏 Cards
+      </button>
+      <button onclick="toggleModInGame('uno')" id="hud-mod-uno" class="px-2.5 py-1 rounded-xl text-xs font-bold border border-slate-700 bg-slate-800/80 text-slate-400 hover:border-rose-400 transition">
+        🌈 UNO
+      </button>
+      <button onclick="toggleModInGame('anime')" id="hud-mod-anime" class="px-2.5 py-1 rounded-xl text-xs font-bold border border-slate-700 bg-slate-800/80 text-slate-400 hover:border-cyan-400 transition">
+        ⚡ Anime
+      </button>
+      <button onclick="toggleModInGame('kingsBrawl')" id="hud-mod-kingsBrawl" class="px-2.5 py-1 rounded-xl text-xs font-bold border border-slate-700 bg-slate-800/80 text-slate-400 hover:border-amber-400 transition">
+        👑 Brawl
+      </button>
+    </div>
+
+    <div class="flex items-center gap-2">
+      <button onclick="toggleSound()" id="btn-sound" class="p-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-bold border border-slate-700" title="Toggle Sound">
+        🔊 SFX
+      </button>
+      <button onclick="openRulesModal()" class="p-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-amber-300 text-xs font-bold border border-slate-700" title="Mod Rules">
+        📖 Rules
+      </button>
+      <button onclick="resetBoard()" class="px-3 py-2 rounded-xl bg-rose-600/20 hover:bg-rose-600/30 text-rose-300 border border-rose-500/40 text-xs font-bold">
+        ↻ Reset
+      </button>
+    </div>
+  </header>
+
+  <!-- ==================== MAIN ARENA LAYOUT ==================== -->
+  <main id="game-arena" class="flex-1 max-w-7xl w-full mx-auto p-3 sm:p-5 grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+
+    <!-- LEFT COLUMN: Turn Status, UNO HUD, Selected Piece / Anime Inspector -->
+    <div class="lg:col-span-3 flex flex-col gap-3 order-2 lg:order-1">
+      
+      <!-- Turn & Scoreboard Card -->
+      <div class="bg-[#121622] border border-slate-800 rounded-2xl p-4 shadow-lg">
+        <div class="flex items-center justify-between mb-3">
+          <span class="text-xs font-bold uppercase tracking-wider text-slate-400">Turn Status</span>
+          <span id="turn-count-badge" class="text-xs font-mono text-slate-400">Turn 1</span>
+        </div>
+
+        <div id="turn-indicator" class="p-3 rounded-xl bg-slate-900 border border-slate-700 flex items-center justify-between">
+          <div class="flex items-center gap-2.5">
+            <span id="turn-dot" class="w-3.5 h-3.5 rounded-full bg-white shadow-[0_0_10px_#fff]"></span>
+            <span id="turn-label" class="font-arcade text-lg font-bold text-white">WHITE'S TURN</span>
+          </div>
+          <span id="extra-turn-badge" class="hidden text-[10px] font-bold px-2 py-0.5 rounded bg-amber-400 text-slate-950">2X MOVE!</span>
+        </div>
+
+        <!-- Live Bot Elo Adjuster Card (Visible in VS AI Mode) -->
+        <div id="sidebar-elo-card" class="mt-3 p-3 rounded-xl bg-cyan-950/25 border border-cyan-500/35">
+          <div class="flex items-center justify-between mb-1.5">
+            <span id="bot-elo-badge" class="font-arcade text-xs font-bold text-cyan-300 tracking-wide">🤖 BOT • 1200 ELO</span>
+            <span id="sidebar-elo-tier" class="text-[10px] font-bold px-2 py-0.5 rounded bg-cyan-500/20 text-cyan-200">Club</span>
+          </div>
+          <div class="flex items-center gap-2">
+            <button type="button" onclick="stepBotElo(-100)" class="w-6 h-6 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-700 text-xs font-bold text-slate-300 flex items-center justify-center">−</button>
+            <input id="sidebar-elo-slider" type="range" min="400" max="2400" step="100" value="1200" oninput="setBotElo(this.value)" class="flex-1 accent-cyan-400 cursor-pointer h-1.5 bg-slate-800 rounded-lg" />
+            <button type="button" onclick="stepBotElo(100)" class="w-6 h-6 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-700 text-xs font-bold text-slate-300 flex items-center justify-center">+</button>
+          </div>
+        </div>
+
+        <!-- King's Brawl Counter (Visible when King's Brawl is active) -->
+        <div id="kings-brawl-hud" class="hidden mt-3 p-3 rounded-xl bg-amber-500/10 border border-amber-500/30">
+          <div class="text-[11px] font-bold text-amber-300 uppercase tracking-wider mb-1.5 flex items-center justify-between">
+            <span>👑 Last King Standing</span>
+            <span>Eliminate All!</span>
+          </div>
+          <div class="grid grid-cols-2 gap-2 text-center">
+            <div class="bg-slate-900/90 rounded-lg p-1.5 border border-slate-700">
+              <div class="text-[10px] text-slate-400">WHITE KINGS</div>
+              <div id="white-kings-count" class="font-arcade text-xl font-bold text-white">16</div>
+            </div>
+            <div class="bg-slate-900/90 rounded-lg p-1.5 border border-slate-700">
+              <div class="text-[10px] text-slate-400">BLACK KINGS</div>
+              <div id="black-kings-count" class="font-arcade text-xl font-bold text-rose-400">16</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Captured Pieces Tray -->
+        <div class="mt-3 pt-3 border-t border-slate-800 space-y-2">
+          <div>
+            <div class="text-[10px] uppercase tracking-wider text-slate-400 mb-1">White Captured</div>
+            <div id="captured-by-white" class="min-h-[24px] flex flex-wrap gap-1 text-base"></div>
+          </div>
+          <div>
+            <div class="text-[10px] uppercase tracking-wider text-slate-400 mb-1">Black Captured</div>
+            <div id="captured-by-black" class="min-h-[24px] flex flex-wrap gap-1 text-base"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- UNO Mod Control Panel -->
+      <div id="uno-panel" class="hidden bg-[#121622] border border-rose-500/40 rounded-2xl p-4 shadow-lg">
+        <div class="flex items-center justify-between mb-2">
+          <span class="font-arcade font-bold text-sm text-rose-300 flex items-center gap-1.5">🌈 UNO ARENA STATE</span>
+          <span id="uno-last-type" class="text-[11px] px-2 py-0.5 rounded bg-slate-800 text-slate-300 font-semibold">Match: ANY</span>
+        </div>
+
+        <div class="flex items-center gap-3 bg-slate-900 p-3 rounded-xl border border-slate-800 mb-3">
+          <div id="uno-active-swatch" class="w-10 h-10 rounded-xl bg-rose-500 shadow-lg flex items-center justify-center font-arcade font-bold text-slate-950 text-xs">
+            RED
+          </div>
+          <div class="flex-1">
+            <div class="text-[11px] text-slate-400">Active Color / Piece</div>
+            <div id="uno-requirement-text" class="text-xs font-bold text-white">Move RED piece or ANY type</div>
+          </div>
+        </div>
+
+        <button onclick="drawUnoAction()" id="btn-uno-draw" class="w-full py-2.5 px-3 rounded-xl font-arcade font-bold text-xs uppercase tracking-wider bg-gradient-to-r from-rose-500 to-amber-500 text-slate-950 hover:brightness-110 transition">
+          🎴 Draw UNO Card (Reroll Color / Pass)
+        </button>
+      </div>
+
+      <!-- Anime Character Inspector -->
+      <div id="anime-inspector" class="hidden bg-[#121622] border border-cyan-500/40 rounded-2xl p-4 shadow-lg">
+        <div class="text-xs font-arcade font-bold text-cyan-300 uppercase tracking-wider mb-2 flex items-center justify-between">
+          <span>⚡ Anime Fighter</span>
+          <span id="anime-cooldown-badge" class="text-[10px] px-2 py-0.5 rounded bg-slate-800 text-slate-300">Select Piece</span>
+        </div>
+        <div id="anime-card-content" class="text-xs text-slate-400 bg-slate-900/90 p-3 rounded-xl border border-slate-800">
+          Click any piece on the board to inspect its anime character, passive trait, and active ultimate skill!
+        </div>
+      </div>
+
+    </div>
+
+    <!-- CENTER COLUMN: 8x8 CRASH CHESS BOARD -->
+    <div class="lg:col-span-6 flex flex-col items-center order-1 lg:order-2">
+      
+      <!-- Card Targeting Banner (Shown when casting a targeted card or anime ability) -->
+      <div id="targeting-banner" class="hidden w-full max-w-[560px] mb-2.5 px-4 py-2.5 rounded-2xl bg-purple-600/25 border border-purple-400 flex items-center justify-between gap-2">
+        <div class="text-xs sm:text-sm font-bold text-purple-200" id="targeting-text">
+          🎯 Select a target square on the board...
+        </div>
+        <button onclick="cancelTargeting()" class="px-2.5 py-1 rounded-lg bg-slate-900 text-xs font-bold text-rose-300 hover:bg-slate-800">
+          Cancel
+        </button>
+      </div>
+
+      <!-- UNO Wild Color Picker Banner -->
+      <div id="wild-picker-banner" class="hidden w-full max-w-[560px] mb-2.5 px-4 py-3 rounded-2xl bg-slate-900 border-2 border-amber-400 flex flex-col sm:flex-row items-center justify-between gap-2 shadow-xl">
+        <span class="font-arcade text-xs font-bold text-amber-300 uppercase">🌈 WILD TRIGGERED! Choose Active Color:</span>
+        <div class="flex items-center gap-2">
+          <button onclick="chooseWildColor('red')" class="px-3 py-1.5 rounded-lg bg-[#ff2e55] text-slate-950 font-bold text-xs">RED</button>
+          <button onclick="chooseWildColor('blue')" class="px-3 py-1.5 rounded-lg bg-[#00d2ff] text-slate-950 font-bold text-xs">BLUE</button>
+          <button onclick="chooseWildColor('green')" class="px-3 py-1.5 rounded-lg bg-[#00f59b] text-slate-950 font-bold text-xs">GREEN</button>
+          <button onclick="chooseWildColor('yellow')" class="px-3 py-1.5 rounded-lg bg-[#ffd60a] text-slate-950 font-bold text-xs">YELLOW</button>
+        </div>
+      </div>
+
+      <!-- The Board Frame -->
+      <div id="board-wrapper" class="w-full max-w-[560px] p-2 sm:p-3 rounded-3xl bg-gradient-to-b from-slate-800 to-slate-900 border border-slate-700 shadow-2xl relative">
+        <div id="chess-board" class="board-grid w-full rounded-2xl overflow-hidden border border-slate-700/80">
+          <!-- 64 Tiles injected by JS -->
+        </div>
+      </div>
+
+      <!-- Draw Card Mod Hand (Bottom of Board) -->
+      <div id="draw-card-panel" class="hidden w-full max-w-[560px] mt-3 bg-[#121622] border border-purple-500/40 rounded-2xl p-3.5 shadow-lg">
+        <div class="flex items-center justify-between mb-2.5">
+          <div class="flex items-center gap-2">
+            <span class="font-arcade font-bold text-sm text-purple-300">🃏 ACTION HAND</span>
+            <span id="hand-owner-label" class="text-[11px] px-2 py-0.5 rounded bg-purple-500/20 text-purple-200 font-semibold">White's Cards</span>
+          </div>
+          <span class="text-[11px] text-slate-400">Play before moving (Max 4)</span>
+        </div>
+        <div id="cards-hand-container" class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+          <!-- Cards injected by JS -->
+        </div>
+      </div>
+
+    </div>
+
+    <!-- RIGHT COLUMN: Live Battle Log & Active Mod Summary -->
+    <div class="lg:col-span-3 flex flex-col gap-3 order-3">
+      
+      <!-- Live Battle Feed -->
+      <div class="bg-[#121622] border border-slate-800 rounded-2xl p-4 shadow-lg flex flex-col h-[340px] lg:h-[460px]">
+        <div class="flex items-center justify-between mb-2.5 pb-2 border-b border-slate-800">
+          <span class="font-arcade font-bold text-sm text-amber-300 uppercase tracking-wider">💥 Crash Battle Log</span>
+          <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+        </div>
+        <div id="battle-log" class="flex-1 overflow-y-auto space-y-2 pr-1 text-xs">
+          <!-- Log entries injected by JS -->
+        </div>
+      </div>
+
+    </div>
+
+  </main>
+
+  <!-- ==================== GAME OVER MODAL ==================== -->
+  <div id="gameover-modal" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="max-w-md w-full bg-[#121622] border-2 border-amber-400 rounded-3xl p-6 text-center shadow-2xl">
+      <div class="text-5xl mb-3">🏆</div>
+      <h2 id="gameover-title" class="font-arcade text-3xl font-bold text-white uppercase">WHITE WINS!</h2>
+      <p id="gameover-reason" class="text-slate-300 text-sm mt-2 mb-6">Checkmate! Total arena domination.</p>
+      <div class="flex flex-col sm:flex-row gap-2.5">
+        <button onclick="resetBoard()" class="flex-1 py-3 rounded-xl font-arcade font-bold bg-gradient-to-r from-amber-400 to-rose-500 text-slate-950 hover:brightness-110 transition">
+          💥 REMATCH
+        </button>
+        <button onclick="openTitleScreen()" class="flex-1 py-3 rounded-xl font-arcade font-bold bg-slate-800 text-white border border-slate-700 hover:bg-slate-700 transition">
+          ⚙️ MOD MENU
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== MOD RULES MODAL ==================== -->
+  <div id="rules-modal" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="max-w-xl w-full bg-[#121622] border border-slate-700 rounded-3xl p-6 shadow-2xl max-h-[85vh] overflow-y-auto">
+      <div class="flex items-center justify-between mb-4">
+        <h3 class="font-arcade text-2xl font-bold text-amber-300">📖 CRASH CHESS MOD GUIDE</h3>
+        <button onclick="closeRulesModal()" class="p-2 rounded-xl bg-slate-800 text-slate-300 hover:text-white">✕</button>
+      </div>
+      <div class="space-y-3 text-xs sm:text-sm text-slate-300">
+        <div class="p-3 rounded-xl bg-slate-900 border border-slate-800">
+          <div class="font-arcade font-bold text-purple-300 mb-1">🃏 DRAW CARD MOD</div>
+          Draw 1 chaos card per turn (max 4). Play cards before moving: <b>Meteor Strike</b> (destroy enemy non-king), <b>Teleport</b> (swap 2 friendly non-kings), <b>Freeze</b> (stun enemy 1 turn), <b>Promotion Rush</b> (promote pawn to Queen), <b>Shield</b> (block 1 capture), <b>Double Move</b> (take 2 moves!).
+        </div>
+        <div class="p-3 rounded-xl bg-slate-900 border border-slate-800">
+          <div class="font-arcade font-bold text-rose-300 mb-1">🌈 UNO MOD</div>
+          Every piece has a Red, Blue, Green, or Yellow aura. You can only move pieces matching the <b>Active Color</b> OR the <b>previously moved piece type</b>. Stuck? Click <b>Draw UNO Card</b> to reroll color or gain an effect! Captures trigger <b>Reverse</b> (extra turn), <b>Skip</b>, <b>+2</b> (spawns 2 pawns for opponent!), or <b>Wild</b>.
+        </div>
+        <div class="p-3 rounded-xl bg-slate-900 border border-slate-800">
+          <div class="font-arcade font-bold text-cyan-300 mb-1">⚡ ANIME ROSTER MOD</div>
+          Pieces awaken anime powers! <b>Gojo</b> (Infinity: immune to adjacent captures), <b>Naruto</b> (Shadow Clone: spawns decoy pawn), <b>Luffy</b> (Gear Bounce: slides +2 orthogonal squares), <b>Levi</b> (Spin Slash: ranged 1-tile snipe without moving), <b>Goku</b> (Instant Transmission: teleport to empty home-half square).
+        </div>
+        <div class="p-3 rounded-xl bg-slate-900 border border-slate-800">
+          <div class="font-arcade font-bold text-amber-300 mb-1">👑 KING'S BRAWL MOD</div>
+          Every single piece on the board transforms into a King! Move 1 square in any direction and eliminate all 16 enemy Kings to win!
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // =========================================================================
+    // 1. WEB AUDIO API ARCADE SYNTHESIZER (No External Audio Assets Needed)
+    // =========================================================================
+    class SoundFX {
+      constructor() {
+        this.ctx = null;
+        this.enabled = true;
+      }
+
+      init() {
+        if (!this.ctx) {
+          this.ctx = new (window.AudioContext || window.webkitAudioContext)();
+        }
+        if (this.ctx.state === 'suspended') {
+          this.ctx.resume();
+        }
+      }
+
+      playTone(freq, type, duration, vol = 0.2, slideTo = null) {
+        if (!this.enabled) return;
+        try {
+          this.init();
+          const osc = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+          osc.type = type;
+          osc.frequency.setValueAtTime(freq, this.ctx.currentTime);
+          if (slideTo) {
+            osc.frequency.exponentialRampToValueAtTime(slideTo, this.ctx.currentTime + duration);
+          }
+          gain.gain.setValueAtTime(vol, this.ctx.currentTime);
+          gain.gain.exponentialRampToValueAtTime(0.001, this.ctx.currentTime + duration);
+          osc.connect(gain);
+          gain.connect(this.ctx.destination);
+          osc.start();
+          osc.stop(this.ctx.currentTime + duration);
+        } catch (e) {}
+      }
+
+      playNoise(duration = 0.25, vol = 0.3) {
+        if (!this.enabled) return;
+        try {
+          this.init();
+          const bufferSize = this.ctx.sampleRate * duration;
+          const buffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
+          const data = buffer.getChannelData(0);
+          for (let i = 0; i < bufferSize; i++) {
+            data[i] = Math.random() * 2 - 1;
+          }
+          const noise = this.ctx.createBufferSource();
+          noise.buffer = buffer;
+
+          const filter = this.ctx.createBiquadFilter();
+          filter.type = 'lowpass';
+          filter.frequency.setValueAtTime(900, this.ctx.currentTime);
+          filter.frequency.exponentialRampToValueAtTime(100, this.ctx.currentTime + duration);
+
+          const gain = this.ctx.createGain();
+          gain.gain.setValueAtTime(vol, this.ctx.currentTime);
+          gain.gain.exponentialRampToValueAtTime(0.001, this.ctx.currentTime + duration);
+
+          noise.connect(filter);
+          filter.connect(gain);
+          gain.connect(this.ctx.destination);
+          noise.start();
+        } catch (e) {}
+      }
+
+      move() {
+        this.playTone(260, 'triangle', 0.09, 0.15, 160);
+      }
+
+      crash() {
+        this.playNoise(0.35, 0.45);
+        this.playTone(130, 'sawtooth', 0.32, 0.35, 38);
+        this.playTone(90, 'square', 0.28, 0.3, 30);
+      }
+
+      shieldBlock() {
+        this.playTone(520, 'sine', 0.25, 0.25, 980);
+        this.playTone(780, 'triangle', 0.2, 0.2, 1200);
+      }
+
+      cardDraw() {
+        this.playTone(440, 'sine', 0.12, 0.15, 660);
+      }
+
+      cardCast() {
+        this.playTone(330, 'sawtooth', 0.35, 0.25, 880);
+        this.playNoise(0.2, 0.2);
+      }
+
+      unoCall() {
+        this.playTone(587.33, 'square', 0.12, 0.18);
+        setTimeout(() => this.playTone(880, 'square', 0.22, 0.22), 110);
+      }
+
+      animeUltimate() {
+        this.playTone(220, 'sawtooth', 0.45, 0.28, 1100);
+        setTimeout(() => this.playTone(660, 'sine', 0.3, 0.25, 1320), 120);
+      }
+    }
+
+    const sfx = new SoundFX();
+
+    // =========================================================================
+    // 2. PARTICLE & SCREEN FX ENGINE
+    // =========================================================================
+    const fxCanvas = document.getElementById('fx-canvas');
+    const fxCtx = fxCanvas.getContext('2d');
+    let particles = [];
+
+    function resizeFxCanvas() {
+      fxCanvas.width = window.innerWidth;
+      fxCanvas.height = window.innerHeight;
+    }
+    window.addEventListener('resize', resizeFxCanvas);
+    resizeFxCanvas();
+
+    function spawnExplosion(x, y, color = '#ff2e55', count = 28) {
+      const palette = [color, '#ffd60a', '#ffffff', '#00d2ff'];
+      for (let i = 0; i < count; i++) {
+        const angle = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.4;
+        const speed = 3 + Math.random() * 9;
+        particles.push({
+          x,
+          y,
+          vx: Math.cos(angle) * speed,
+          vy: Math.sin(angle) * speed - 1.5,
+          size: 4 + Math.random() * 6,
+          color: palette[Math.floor(Math.random() * palette.length)],
+          alpha: 1,
+          rot: Math.random() * Math.PI * 2,
+          vRot: (Math.random() - 0.5) * 0.3
+        });
+      }
+    }
+
+    function triggerCrashFeedback(r, c, color = '#ff2e55', mega = false) {
+      const tileEl = document.querySelector(`[data-r="${r}"][data-c="${c}"]`);
+      if (tileEl) {
+        const rect = tileEl.getBoundingClientRect();
+        spawnExplosion(rect.left + rect.width / 2, rect.top + rect.height / 2, color, mega ? 45 : 28);
+      }
+
+      const arena = document.getElementById('board-wrapper');
+      arena.classList.remove('animate-shake', 'animate-mega-shake');
+      void arena.offsetWidth;
+      arena.classList.add(mega ? 'animate-mega-shake' : 'animate-shake');
+
+      const flash = document.getElementById('screen-flash');
+      flash.style.backgroundColor = color;
+      flash.classList.remove('impact-flash');
+      void flash.offsetWidth;
+      flash.classList.add('impact-flash');
+    }
+
+    function showCallout(text, colorClass = 'text-amber-300') {
+      const container = document.getElementById('callout-container');
+      const el = document.createElement('div');
+      el.className = `callout-anim absolute left-1/2 top-1/3 font-arcade text-3xl sm:text-5xl font-bold italic tracking-wider uppercase drop-shadow-[0_4px_20px_rgba(0,0,0,0.95)] ${colorClass}`;
+      el.textContent = text;
+      container.appendChild(el);
+      setTimeout(() => el.remove(), 1400);
+    }
+
+    function animateParticles() {
+      fxCtx.clearRect(0, 0, fxCanvas.width, fxCanvas.height);
+      for (let i = particles.length - 1; i >= 0; i--) {
+        const p = particles[i];
+        p.x += p.vx;
+        p.y += p.vy;
+        p.vy += 0.28; // gravity
+        p.rot += p.vRot;
+        p.alpha -= 0.024;
+        if (p.alpha <= 0) {
+          particles.splice(i, 1);
+          continue;
+        }
+        fxCtx.save();
+        fxCtx.globalAlpha = p.alpha;
+        fxCtx.translate(p.x, p.y);
+        fxCtx.rotate(p.rot);
+        fxCtx.fillStyle = p.color;
+        fxCtx.fillRect(-p.size / 2, -p.size / 2, p.size, p.size);
+        fxCtx.restore();
+      }
+      requestAnimationFrame(animateParticles);
+    }
+    requestAnimationFrame(animateParticles);
+
+    // =========================================================================
+    // 3. GAME DATA DEFINITIONS (Pieces, Cards, UNO, Anime Characters)
+    // =========================================================================
+    const PIECE_SYMBOLS = {
+      w: { K: '♔', Q: '♕', R: '♖', B: '♗', N: '♘', P: '♙' },
+      b: { K: '♚', Q: '♛', R: '♜', B: '♝', N: '♞', P: '♟' }
+    };
+
+    const PIECE_NAMES = {
+      K: 'King', Q: 'Queen', R: 'Rook', B: 'Bishop', N: 'Knight', P: 'Pawn'
+    };
+
+    const UNO_COLORS = ['red', 'blue', 'green', 'yellow'];
+    const UNO_HEX = {
+      red: '#ff2e55',
+      blue: '#00d2ff',
+      green: '#00f59b',
+      yellow: '#ffd60a'
+    };
+
+    const ACTION_CARDS = [
+      {
+        id: 'meteor',
+        name: 'Meteor Strike',
+        icon: '☄️',
+        color: 'border-rose-500/60 bg-rose-950/40',
+        desc: 'Obliterate any enemy non-King piece!',
+        needsTarget: 'enemy_non_king'
+      },
+      {
+        id: 'teleport',
+        name: 'Quantum Swap',
+        icon: '🌀',
+        color: 'border-cyan-500/60 bg-cyan-950/40',
+        desc: 'Swap 2 of your own non-King pieces.',
+        needsTarget: 'friendly_swap_1'
+      },
+      {
+        id: 'freeze',
+        name: 'Cryo Freeze',
+        icon: '❄️',
+        color: 'border-sky-400/60 bg-sky-950/40',
+        desc: 'Freeze an enemy piece for 1 turn.',
+        needsTarget: 'enemy_any'
+      },
+      {
+        id: 'promote',
+        name: 'Promo Rush',
+        icon: '👑',
+        color: 'border-amber-400/60 bg-amber-950/40',
+        desc: 'Instantly promote a friendly Pawn to Queen!',
+        needsTarget: 'friendly_pawn'
+      },
+      {
+        id: 'shield',
+        name: 'Aegis Shield',
+        icon: '🛡️',
+        color: 'border-emerald-400/60 bg-emerald-950/40',
+        desc: 'Grant a 1-time capture-blocking shield.',
+        needsTarget: 'friendly_any'
+      },
+      {
+        id: 'double',
+        name: 'Double Move',
+        icon: '⚡',
+        color: 'border-purple-400/60 bg-purple-950/40',
+        desc: 'Take 2 consecutive moves this turn!',
+        needsTarget: null
+      }
+    ];
+
+    const ANIME_HEROES = [
+      {
+        id: 'gojo',
+        name: 'Satoru Gojo',
+        badge: '♾️',
+        title: 'Limitless Sorcerer',
+        passive: 'Infinity: Immune to captures from adjacent (1-tile) enemies.',
+        activeName: 'Hollow Purple',
+        activeDesc: 'Blast an enemy piece up to 2 tiles away!',
+        targetType: 'enemy_range_2'
+      },
+      {
+        id: 'naruto',
+        name: 'Naruto Uzumaki',
+        badge: '🦊',
+        title: 'Nine-Tails Jinchuriki',
+        passive: 'Chakra Surge: Starts with +1 Shield.',
+        activeName: 'Shadow Clone',
+        activeDesc: 'Spawn a decoy Pawn on an adjacent empty tile.',
+        targetType: 'empty_adj'
+      },
+      {
+        id: 'luffy',
+        name: 'Monkey D. Luffy',
+        badge: '👒',
+        title: 'Gear Fifth Captain',
+        passive: 'Rubber Bounce: Can leap +2 extra squares orthogonally.',
+        activeName: 'Gum-Gum Gatling',
+        activeDesc: 'Gain an immediate bonus move with this piece!',
+        targetType: 'instant'
+      },
+      {
+        id: 'levi',
+        name: 'Levi Ackerman',
+        badge: '⚔️',
+        title: 'Humanity’s Strongest',
+        passive: 'ODM Gear: Immune to Freeze effects.',
+        activeName: 'Spin Slash',
+        activeDesc: 'Eliminate an adjacent enemy WITHOUT moving into its square!',
+        targetType: 'enemy_adj'
+      },
+      {
+        id: 'goku',
+        name: 'Son Goku',
+        badge: '🐉',
+        title: 'Saiyan Warrior',
+        passive: 'Zenkai: Gains a Shield after capturing any piece.',
+        activeName: 'Instant Transmission',
+        activeDesc: 'Teleport to any empty square on your half of the board.',
+        targetType: 'empty_home'
+      }
+    ];
+
+    // =========================================================================
+    // 4. CENTRAL GAME STATE
+    // =========================================================================
+    const state = {
+      mode: 'ai', // 'ai' | 'pvp'
+      botElo: 1200, // 400 to 2400
+      mods: {
+        drawCard: false,
+        uno: false,
+        anime: false,
+        kingsBrawl: false
+      },
+      board: [],
+      turn: 'w',
+      turnNumber: 1,
+      extraMoves: 0,
+      selected: null,
+      validMoves: [],
+      lastMove: null,
+      captured: { w: [], b: [] },
+      gameOver: false,
+      hands: { w: [], b: [] },
+      targeting: null,
+      unoActiveColor: 'red',
+      unoLastType: null,
+      pendingWild: false,
+      aiThinking: false
+    };
+
+    function inBounds(r, c) {
+      return r >= 0 && r < 8 && c >= 0 && c < 8;
+    }
+
+    // =========================================================================
+    // 5. INITIALIZATION & MOD TOGGLING
+    // =========================================================================
+    const ELO_TIERS = [
+      { max: 599, label: 'Beginner', desc: 'Blunder Bot — High randomness, casual card & ultimate play' },
+      { max: 999, label: 'Casual', desc: 'Basic capture awareness, occasional blunders, simple mod play' },
+      { max: 1399, label: 'Club', desc: '1-ply material & positional evaluation, smart captures & cards' },
+      { max: 1799, label: 'Tactician', desc: '2-ply alpha-beta search, piece-square tables, UNO & shield synergy' },
+      { max: 2199, label: 'Master', desc: '3-ply alpha-beta search, move ordering & aggressive mod combos' },
+      { max: 2400, label: 'GM', desc: 'Deep alpha-beta + capture quiescence, ruthless mod & positional mastery' }
+    ];
+
+    function getEloTierInfo(elo) {
+      return ELO_TIERS.find(t => elo <= t.max) || ELO_TIERS[ELO_TIERS.length - 1];
+    }
+
+    function setBotElo(val) {
+      const clamped = Math.max(400, Math.min(2400, Math.round(Number(val) / 100) * 100));
+      state.botElo = clamped;
+      syncEloUI();
+    }
+
+    function stepBotElo(delta) {
+      setBotElo(state.botElo + delta);
+    }
+
+    function syncEloUI() {
+      const elo = state.botElo;
+      const tier = getEloTierInfo(elo);
+
+      const titleVal = document.getElementById('title-elo-value');
+      const titleDesc = document.getElementById('title-elo-desc');
+      const titleSlider = document.getElementById('title-elo-slider');
+      if (titleVal) titleVal.textContent = elo;
+      if (titleDesc) titleDesc.textContent = `${elo} Elo • ${tier.label} — ${tier.desc}`;
+      if (titleSlider) titleSlider.value = elo;
+
+      document.querySelectorAll('.elo-preset-btn').forEach(btn => {
+        const preset = Number(btn.dataset.eloPreset);
+        const active = preset === elo;
+        btn.className = active
+          ? 'elo-preset-btn py-1.5 px-2 rounded-xl border-2 border-cyan-400 bg-cyan-500/20 text-center transition'
+          : 'elo-preset-btn py-1.5 px-2 rounded-xl border border-slate-700 bg-slate-800/80 text-center transition hover:border-cyan-400';
+        const divs = btn.querySelectorAll('div');
+        if (divs[0]) divs[0].className = active ? 'font-arcade font-bold text-xs text-cyan-200' : 'font-arcade font-bold text-xs text-white';
+        if (divs[1]) divs[1].className = active ? 'text-[9px] text-cyan-300 truncate' : 'text-[9px] text-slate-400 truncate';
+      });
+
+      const badge = document.getElementById('bot-elo-badge');
+      const sideTier = document.getElementById('sidebar-elo-tier');
+      const sideSlider = document.getElementById('sidebar-elo-slider');
+      if (badge) badge.textContent = `BOT • ${elo} ELO`;
+      if (sideTier) sideTier.textContent = tier.label;
+      if (sideSlider) sideSlider.value = elo;
+
+      const modePill = document.getElementById('mode-pill');
+      if (modePill) {
+        modePill.textContent = state.mode === 'ai' ? `VS AI • ${elo} ELO` : '2P LOCAL';
+      }
+
+      const titleEloSec = document.getElementById('title-elo-section');
+      const sideEloCard = document.getElementById('sidebar-elo-card');
+      if (titleEloSec) {
+        titleEloSec.classList.toggle('hidden', state.mode !== 'ai');
+      }
+      if (sideEloCard) {
+        sideEloCard.classList.toggle('hidden', state.mode !== 'ai');
+      }
+    }
+
+    function setGameMode(mode) {
+      state.mode = mode;
+      const aiBtn = document.getElementById('btn-mode-ai');
+      const pvpBtn = document.getElementById('btn-mode-pvp');
+      if (mode === 'ai') {
+        aiBtn.className = 'p-3.5 rounded-2xl border-2 border-cyan-400 bg-cyan-500/15 text-left transition flex items-center justify-between';
+        aiBtn.querySelector('span').className = 'w-4 h-4 rounded-full bg-cyan-400 shadow-[0_0_10px_#00d2ff]';
+        pvpBtn.className = 'p-3.5 rounded-2xl border-2 border-slate-700 bg-slate-800/50 text-left transition flex items-center justify-between hover:border-slate-600';
+        pvpBtn.querySelector('span').className = 'w-4 h-4 rounded-full bg-slate-600';
+      } else {
+        pvpBtn.className = 'p-3.5 rounded-2xl border-2 border-rose-400 bg-rose-500/15 text-left transition flex items-center justify-between';
+        pvpBtn.querySelector('span').className = 'w-4 h-4 rounded-full bg-rose-400 shadow-[0_0_10px_#ff2e55]';
+        aiBtn.className = 'p-3.5 rounded-2xl border-2 border-slate-700 bg-slate-800/50 text-left transition flex items-center justify-between hover:border-slate-600';
+        aiBtn.querySelector('span').className = 'w-4 h-4 rounded-full bg-slate-600';
+      }
+      syncEloUI();
+    }
+
+    function toggleMod(modKey) {
+      state.mods[modKey] = !state.mods[modKey];
+      syncModUI();
+    }
+
+    function toggleAllMods() {
+      const anyOff = Object.values(state.mods).some(v => !v);
+      Object.keys(state.mods).forEach(k => state.mods[k] = anyOff);
+      syncModUI();
+    }
+
+    function toggleModInGame(modKey) {
+      if (state.aiThinking) return;
+      state.mods[modKey] = !state.mods[modKey];
+      syncModUI();
+
+      // Apply live mid-match transitions smoothly
+      if (modKey === 'kingsBrawl') {
+        if (state.mods.kingsBrawl) {
+          for (let r = 0; r < 8; r++) {
+            for (let c = 0; c < 8; c++) {
+              if (state.board[r][c]) {
+                state.board[r][c].origType = state.board[r][c].type;
+                state.board[r][c].type = 'K';
+              }
+            }
+          }
+          addLog('👑 KING’S BRAWL ACTIVATED! Everyone is now a King!', 'text-amber-300');
+          showCallout("KING'S BRAWL!", 'text-amber-300');
+        } else {
+          for (let r = 0; r < 8; r++) {
+            for (let c = 0; c < 8; c++) {
+              if (state.board[r][c] && state.board[r][c].origType) {
+                state.board[r][c].type = state.board[r][c].origType;
+              }
+            }
+          }
+          addLog('👑 King’s Brawl disabled. Original ranks restored.', 'text-slate-300');
+        }
+      }
+
+      if (modKey === 'anime' && state.mods.anime) {
+        assignAnimeHeroesToBoard();
+        addLog('⚡ ANIME ROSTER AWAKENED! Heroes assigned to fighters!', 'text-cyan-300');
+        showCallout('ANIME AWAKENING!', 'text-cyan-300');
+      }
+
+      if (modKey === 'uno' && state.mods.uno) {
+        assignUnoColorsToBoard();
+        state.unoActiveColor = UNO_COLORS[Math.floor(Math.random() * 4)];
+        state.unoLastType = null;
+        addLog(`🌈 UNO MOD ENABLED! Active Color: ${state.unoActiveColor.toUpperCase()}`, 'text-rose-300');
+        showCallout('UNO CHAOS!', 'text-rose-400');
+      }
+
+      if (modKey === 'drawCard' && state.mods.drawCard) {
+        if (state.hands.w.length === 0) drawActionCard('w', 2);
+        if (state.hands.b.length === 0) drawActionCard('b', 2);
+        addLog('🃏 DRAW CARD MOD ENABLED! Action cards dealt!', 'text-purple-300');
+      }
+
+      state.selected = null;
+      state.validMoves = [];
+      state.targeting = null;
+      renderAll();
+    }
+
+    function syncModUI() {
+      const colors = {
+        drawCard: 'border-purple-400 bg-purple-500/15',
+        uno: 'border-rose-400 bg-rose-500/15',
+        anime: 'border-cyan-400 bg-cyan-500/15',
+        kingsBrawl: 'border-amber-400 bg-amber-500/15'
+      };
+
+      const hudActive = {
+        drawCard: 'border-purple-400 bg-purple-500/25 text-purple-200',
+        uno: 'border-rose-400 bg-rose-500/25 text-rose-200',
+        anime: 'border-cyan-400 bg-cyan-500/25 text-cyan-200',
+        kingsBrawl: 'border-amber-400 bg-amber-500/25 text-amber-200'
+      };
+
+      Object.keys(state.mods).forEach(key => {
+        const active = state.mods[key];
+        const titleEl = document.getElementById(`title-mod-${key}`);
+        const badge = titleEl.querySelector('.mod-badge');
+        if (active) {
+          titleEl.className = `cursor-pointer p-4 rounded-2xl border-2 ${colors[key]} transition flex items-start gap-3`;
+          badge.textContent = 'ON';
+          badge.className = 'mod-badge text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-400 text-slate-950';
+        } else {
+          titleEl.className = 'cursor-pointer p-4 rounded-2xl border border-slate-700 bg-slate-900/70 hover:border-slate-500 transition flex items-start gap-3';
+          badge.textContent = 'OFF';
+          badge.className = 'mod-badge text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-800 text-slate-400';
+        }
+
+        const hudBtn = document.getElementById(`hud-mod-${key}`);
+        if (active) {
+          hudBtn.className = `px-2.5 py-1 rounded-xl text-xs font-bold border ${hudActive[key]} transition`;
+        } else {
+          hudBtn.className = 'px-2.5 py-1 rounded-xl text-xs font-bold border border-slate-700 bg-slate-800/80 text-slate-400 hover:border-slate-500 transition';
+        }
+      });
+
+      syncEloUI();
+    }
+
+    function openTitleScreen() {
+      document.getElementById('gameover-modal').classList.add('hidden');
+      document.getElementById('title-screen').classList.remove('hidden');
+      syncModUI();
+    }
+
+    function startMatch() {
+      sfx.init();
+      document.getElementById('title-screen').classList.add('hidden');
+      resetBoard();
+    }
+
+    function toggleSound() {
+      sfx.enabled = !sfx.enabled;
+      document.getElementById('btn-sound').textContent = sfx.enabled ? '🔊 SFX' : '🔇 MUTE';
+    }
+
+    function openRulesModal() {
+      document.getElementById('rules-modal').classList.remove('hidden');
+    }
+    function closeRulesModal() {
+      document.getElementById('rules-modal').classList.add('hidden');
+    }
+
+    // =========================================================================
+    // 6. BOARD SETUP & MOD ASSIGNMENTS
+    // =========================================================================
+    function createPiece(color, type) {
+      const actualType = state.mods.kingsBrawl ? 'K' : type;
+      const piece = {
+        color,
+        type: actualType,
+        origType: type,
+        hasMoved: false,
+        shield: 0,
+        frozen: 0,
+        unoColor: UNO_COLORS[Math.floor(Math.random() * 4)],
+        anime: null,
+        animeUsed: false
+      };
+      return piece;
+    }
+
+    function assignAnimeHeroesToBoard() {
+      for (let r = 0; r < 8; r++) {
+        for (let c = 0; c < 8; c++) {
+          const p = state.board[r][c];
+          if (p && !p.anime) {
+            // Assign heroes to back-rank pieces and half of pawns
+            if (r === 0 || r === 7 || (r + c) % 2 === 0) {
+              const hero = ANIME_HEROES[Math.floor(Math.random() * ANIME_HEROES.length)];
+              p.anime = { ...hero };
+              p.animeUsed = false;
+              if (hero.id === 'naruto') {
+                p.shield = Math.max(p.shield, 1);
+              }
+            }
+          }
+        }
+      }
+    }
+
+    function assignUnoColorsToBoard() {
+      for (let r = 0; r < 8; r++) {
+        for (let c = 0; c < 8; c++) {
+          const p = state.board[r][c];
+          if (p && !p.unoColor) {
+            p.unoColor = UNO_COLORS[Math.floor(Math.random() * 4)];
+          }
+        }
+      }
+    }
+
+    function resetBoard() {
+      document.getElementById('gameover-modal').classList.add('hidden');
+      state.board = Array.from({ length: 8 }, () => Array(8).fill(null));
+      state.turn = 'w';
+      state.turnNumber = 1;
+      state.extraMoves = 0;
+      state.selected = null;
+      state.validMoves = [];
+      state.lastMove = null;
+      state.captured = { w: [], b: [] };
+      state.gameOver = false;
+      state.hands = { w: [], b: [] };
+      state.targeting = null;
+      state.unoActiveColor = UNO_COLORS[Math.floor(Math.random() * 4)];
+      state.unoLastType = null;
+      state.pendingWild = false;
+      state.aiThinking = false;
+
+      const backRank = ['R', 'N', 'B', 'Q', 'K', 'B', 'N', 'R'];
+      for (let c = 0; c < 8; c++) {
+        state.board[0][c] = createPiece('b', backRank[c]);
+        state.board[1][c] = createPiece('b', 'P');
+        state.board[6][c] = createPiece('w', 'P');
+        state.board[7][c] = createPiece('w', backRank[c]);
+      }
+
+      if (state.mods.anime) {
+        assignAnimeHeroesToBoard();
+      }
+
+      if (state.mods.drawCard) {
+        drawActionCard('w', 2);
+        drawActionCard('b', 2);
+      }
+
+      document.getElementById('battle-log').innerHTML = '';
+      const activeModNames = Object.entries(state.mods).filter(([, v]) => v).map(([k]) => k.toUpperCase());
+      const oppLabel = state.mode === 'ai' ? `vs Bot (${state.botElo} ELO)` : '2P Local';
+      addLog(`💥 CRASH CHESS STARTED (${oppLabel})! Mods: ${activeModNames.length ? activeModNames.join(', ') : 'CLASSIC CRASH'}`, 'text-amber-300 font-bold');
+
+      syncModUI();
+      renderAll();
+    }
+
+    // =========================================================================
+    // 10. ELO-SCALED ARCADE AI OPPONENT (400 - 2400 ELO + All 4 Mods!)
+    // =========================================================================
+    const PIECE_VALUES = { K: 20000, Q: 900, R: 500, B: 330, N: 320, P: 100 };
+
+    // Piece-Square Tables (from White's perspective; mirrored vertically for Black)
+    const PST = {
+      P: [
+        [ 0,  0,  0,  0,  0,  0,  0,  0],
+        [50, 50, 50, 50, 50, 50, 50, 50],
+        [10, 10, 20, 30, 30, 20, 10, 10],
+        [ 5,  5, 10, 25, 25, 10,  5,  5],
+        [ 0,  0,  0, 20, 20,  0,  0,  0],
+        [ 5, -5,-10,  0,  0,-10, -5,  5],
+        [ 5, 10, 10,-20,-20, 10, 10,  5],
+        [ 0,  0,  0,  0,  0,  0,  0,  0]
+      ],
+      N: [
+        [-50,-40,-30,-30,-30,-30,-40,-50],
+        [-40,-20,  0,  0,  0,  0,-20,-40],
+        [-30,  0, 10, 15, 15, 10,  0,-30],
+        [-30,  5, 15, 20, 20, 15,  5,-30],
+        [-30,  0, 15, 20, 20, 15,  0,-30],
+        [-30,  5, 10, 15, 15, 10,  5,-30],
+        [-40,-20,  0,  5,  5,  0,-20,-40],
+        [-50,-40,-30,-30,-30,-30,-40,-50]
+      ],
+      B: [
+        [-20,-10,-10,-10,-10,-10,-10,-20],
+        [-10,  0,  0,  0,  0,  0,  0,-10],
+        [-10,  0,  5, 10, 10,  5,  0,-10],
+        [-10,  5,  5, 10, 10,  5,  5,-10],
+        [-10,  0, 10, 10, 10, 10,  0,-10],
+        [-10, 10, 10, 10, 10, 10, 10,-10],
+        [-10,  5,  0,  0,  0,  0,  5,-10],
+        [-20,-10,-10,-10,-10,-10,-10,-20]
+      ],
+      R: [
+        [ 0,  0,  0,  0,  0,  0,  0,  0],
+        [ 5, 10, 10, 10, 10, 10, 10,  5],
+        [-5,  0,  0,  0,  0,  0,  0, -5],
+        [-5,  0,  0,  0,  0,  0,  0, -5],
+        [-5,  0,  0,  0,  0,  0,  0, -5],
+        [-5,  0,  0,  0,  0,  0,  0, -5],
+        [-5,  0,  0,  0,  0,  0,  0, -5],
+        [ 0,  0,  0,  5,  5,  0,  0,  0]
+      ],
+      Q: [
+        [-20,-10,-10, -5, -5,-10,-10,-20],
+        [-10,  0,  0,  0,  0,  0,  0,-10],
+        [-10,  0,  5,  5,  5,  5,  0,-10],
+        [ -5,  0,  5,  5,  5,  5,  0, -5],
+        [  0,  0,  5,  5,  5,  5,  0, -5],
+        [-10,  5,  5,  5,  5,  5,  0,-10],
+        [-10,  0,  5,  0,  0,  0,  0,-10],
+        [-20,-10,-10, -5, -5,-10,-10,-20]
+      ],
+      K: [
+        [-30,-40,-40,-50,-50,-40,-40,-30],
+        [-30,-40,-40,-50,-50,-40,-40,-30],
+        [-30,-40,-40,-50,-50,-40,-40,-30],
+        [-30,-40,-40,-50,-50,-40,-40,-30],
+        [-20,-30,-30,-40,-40,-30,-30,-20],
+        [-10,-20,-20,-20,-20,-20,-20,-10],
+        [ 20, 20,  0,  0,  0,  0, 20, 20],
+        [ 20, 30, 10,  0,  0, 10, 30, 20]
+      ],
+      // Endgame King centralization table
+      K_END: [
+        [-50,-40,-30,-20,-20,-30,-40,-50],
+        [-30,-20,-10,  0,  0,-10,-20,-30],
+        [-30,-10, 20, 30, 30, 20,-10,-30],
+        [-30,-10, 30, 40, 40, 30,-10,-30],
+        [-30,-10, 30, 40, 40, 30,-10,-30],
+        [-30,-10, 20, 30, 30, 20,-10,-30],
+        [-30,-30,  0,  0,  0,  0,-30,-30],
+        [-50,-30,-30,-30,-30,-30,-30,-50]
+      ],
+      // Central aggression table used in King's Brawl
+      BRAWL: [
+        [-10,  0,  5, 10, 10,  5,  0,-10],
+        [  0, 10, 15, 20, 20, 15, 10,  0],
+        [  5, 15, 25, 35, 35, 25, 15,  5],
+        [ 10, 20, 35, 45, 45, 35, 20, 10],
+        [ 10, 20, 35, 45, 45, 35, 20, 10],
+        [  5, 15, 25, 35, 35, 25, 15,  5],
+        [  0, 10, 15, 20, 20, 15, 10,  0],
+        [-10,  0,  5, 10, 10,  5,  0,-10]
+      ]
+    };
+
+    function getAiProfile(elo) {
+      // Smoothly interpolates search depth, blunder probability, noise, and tactical features from 400 to 2400 Elo
+      if (elo < 600) {
+        return {
+          tier: 'Beginner',
+          depth: 0,
+          blunderChance: 0.65,
+          noise: 420,
+          usePst: false,
+          useMobility: false,
+          modSkill: 0.25,
+          quiescenceDepth: 0,
+          thinkDelay: 260
+        };
+      } else if (elo < 1000) {
+        return {
+          tier: 'Casual',
+          depth: 1,
+          blunderChance: 0.35,
+          noise: 190,
+          usePst: false,
+          useMobility: false,
+          modSkill: 0.45,
+          quiescenceDepth: 0,
+          thinkDelay: 320
+        };
+      } else if (elo < 1400) {
+        return {
+          tier: 'Club',
+          depth: 2,
+          blunderChance: 0.15,
+          noise: 75,
+          usePst: true,
+          useMobility: false,
+          modSkill: 0.68,
+          quiescenceDepth: 0,
+          thinkDelay: 380
+        };
+      } else if (elo < 1800) {
+        return {
+          tier: 'Tactician',
+          depth: 3,
+          blunderChance: 0.04,
+          noise: 25,
+          usePst: true,
+          useMobility: true,
+          modSkill: 0.85,
+          quiescenceDepth: 2,
+          thinkDelay: 420
+        };
+      } else if (elo < 2200) {
+        return {
+          tier: 'Master',
+          depth: 3,
+          blunderChance: 0.015,
+          noise: 8,
+          usePst: true,
+          useMobility: true,
+          modSkill: 0.95,
+          quiescenceDepth: 3,
+          thinkDelay: 450
+        };
+      } else {
+        return {
+          tier: 'GM',
+          depth: 4,
+          blunderChance: 0.0,
+          noise: 0,
+          usePst: true,
+          useMobility: true,
+          modSkill: 1.0,
+          quiescenceDepth: 4,
+          thinkDelay: 480
+        };
+      }
+    }
+
+    function scheduleAiTurn() {
+      state.aiThinking = true;
+      const profile = getAiProfile(state.botElo);
+      const label = document.getElementById('turn-label');
+      if (label && state.turn === 'b') {
+        label.textContent = `BOT (${state.botElo} ${profile.tier.toUpperCase()})...`;
+      }
+      setTimeout(() => {
+        if (state.gameOver) {
+          state.aiThinking = false;
+          return;
+        }
+        runAiTurn();
+        state.aiThinking = false;
+      }, profile.thinkDelay);
+    }
+
+    function cloneBoardForSearch(board) {
+      return board.map(row => row.map(p => (p ? { ...p } : null)));
+    }
+
+    function evaluateBoardForBlack(board, profile) {
+      let score = 0;
+      const isBrawl = state.mods.kingsBrawl;
+      let wKings = 0, bKings = 0;
+      let nonKingMaterial = 0;
+      const bPawnCols = Array(8).fill(0);
+      const wPawnCols = Array(8).fill(0);
+
+      for (let r = 0; r < 8; r++) {
+        for (let c = 0; c < 8; c++) {
+          const p = board[r][c];
+          if (!p) continue;
+          if (p.type === 'K') {
+            if (p.color === 'w') wKings++;
+            else bKings++;
+          } else {
+            nonKingMaterial += PIECE_VALUES[p.type] || 100;
+          }
+          if (p.type === 'P') {
+            if (p.color === 'b') bPawnCols[c]++;
+            else wPawnCols[c]++;
+          }
+        }
+      }
+
+      // Immediate terminal check for King Elimination / King's Brawl
+      if (wKings === 0) return 95000;
+      if (bKings === 0) return -95000;
+
+      const isEndgame = !isBrawl && nonKingMaterial <= 2400;
+
+      for (let r = 0; r < 8; r++) {
+        for (let c = 0; c < 8; c++) {
+          const p = board[r][c];
+          if (!p) continue;
+
+          const baseVal = isBrawl ? 350 : (PIECE_VALUES[p.type] || 100);
+          const shieldBonus = p.shield * 135;
+          const freezePenalty = p.frozen > 0 ? -95 : 0;
+          const animeBonus = (state.mods.anime && p.anime && !p.animeUsed) ? 45 : 0;
+
+          let posVal = 0;
+          if (profile.usePst) {
+            const pstRow = p.color === 'w' ? r : 7 - r;
+            let table;
+            if (isBrawl) {
+              table = PST.BRAWL;
+            } else if (p.type === 'K' && isEndgame) {
+              table = PST.K_END;
+            } else {
+              table = PST[p.type] || PST.P;
+            }
+            posVal = table[pstRow][c];
+
+            // Extra passed-pawn & doubled-pawn structure awareness for high Elo
+            if (profile.useMobility && p.type === 'P') {
+              const ownCols = p.color === 'b' ? bPawnCols : wPawnCols;
+              const oppCols = p.color === 'b' ? wPawnCols : bPawnCols;
+              if (ownCols[c] > 1) posVal -= 18;
+              const hasOppBlocker = oppCols[c] > 0 || (c > 0 && oppCols[c - 1] > 0) || (c < 7 && oppCols[c + 1] > 0);
+              if (!hasOppBlocker) {
+                const advance = p.color === 'b' ? r : (7 - r);
+                posVal += advance * 10; // Passed pawn bonus
+              }
+            }
+          }
+
+          const total = baseVal + posVal + shieldBonus + freezePenalty + animeBonus;
+          score += p.color === 'b' ? total : -total;
+        }
+      }
+
+      // Mobility & King Safety bonus for Tactician / Master / GM tiers
+      if (profile.useMobility) {
+        const bMoves = generateSearchMoves(board, 'b', true);
+        const wMoves = generateSearchMoves(board, 'w', true);
+        score += (bMoves.length - wMoves.length) * 4;
+      }
+
+      return score;
+    }
+
+    function generateSearchMoves(board, color, ignoreUno = false) {
+      const moves = [];
+      const dir = color === 'w' ? -1 : 1;
+      const startRow = color === 'w' ? 6 : 1;
+
+      for (let r = 0; r < 8; r++) {
+        for (let c = 0; c < 8; c++) {
+          const p = board[r][c];
+          if (!p || p.color !== color || p.frozen > 0) continue;
+          if (!ignoreUno && state.mods.uno && !isUnoLegalPiece(p)) continue;
+
+          const attackerVal = state.mods.kingsBrawl ? 350 : (PIECE_VALUES[p.type] || 100);
+
+          const pushMove = (tr, tc, capOnly = false, moveOnly = false) => {
+            if (tr < 0 || tr >= 8 || tc < 0 || tc >= 8) return false;
+            const target = board[tr][tc];
+            if (!target) {
+              if (!capOnly) {
+                const isPromo = p.type === 'P' && (tr === 0 || tr === 7);
+                moves.push({
+                  fromR: r,
+                  fromC: c,
+                  toR: tr,
+                  toC: tc,
+                  isCapture: false,
+                  isPromo,
+                  orderScore: isPromo ? 800 : 0
+                });
+              }
+              return true;
+            } else {
+              if (target.color !== color && !moveOnly) {
+                const dist = Math.max(Math.abs(r - tr), Math.abs(c - tc));
+                const blockedByGojo = state.mods.anime && target.anime && target.anime.id === 'gojo' && dist === 1;
+                if (blockedByGojo) {
+                  // Gojo bounces adjacent captures completely
+                  moves.push({ fromR: r, fromC: c, toR: tr, toC: tc, isCapture: true, isPromo: false, orderScore: -500 });
+                } else if (target.shield > 0) {
+                  // Stripping a shield has moderate value
+                  moves.push({ fromR: r, fromC: c, toR: tr, toC: tc, isCapture: true, isPromo: false, orderScore: 140 });
+                } else {
+                  const victimVal = state.mods.kingsBrawl ? 350 : (PIECE_VALUES[target.type] || 100);
+                  // MVV-LVA (Most Valuable Victim - Least Valuable Attacker)
+                  const mvvLva = victimVal * 10 - attackerVal;
+                  moves.push({ fromR: r, fromC: c, toR: tr, toC: tc, isCapture: true, isPromo: false, orderScore: 1000 + mvvLva });
+                }
+              }
+              return false;
+            }
+          };
+
+          const slide = (dirs, maxSteps = 8) => {
+            for (const [dr, dc] of dirs) {
+              for (let s = 1; s <= maxSteps; s++) {
+                if (!pushMove(r + dr * s, c + dc * s)) break;
+              }
+            }
+          };
+
+          if (p.type === 'P') {
+            if (pushMove(r + dir, c, false, true) && r === startRow) {
+              pushMove(r + dir * 2, c, false, true);
+            }
+            pushMove(r + dir, c - 1, true, false);
+            pushMove(r + dir, c + 1, true, false);
+          } else if (p.type === 'N') {
+            [[-2,-1],[-2,1],[-1,-2],[-1,2],[1,-2],[1,2],[2,-1],[2,1]].forEach(([dr, dc]) => pushMove(r + dr, c + dc));
+          } else if (p.type === 'B') {
+            slide([[-1,-1],[-1,1],[1,-1],[1,1]]);
+          } else if (p.type === 'R') {
+            slide([[-1,0],[1,0],[0,-1],[0,1]]);
+          } else if (p.type === 'Q') {
+            slide([[-1,-1],[-1,1],[1,-1],[1,1],[-1,0],[1,0],[0,-1],[0,1]]);
+          } else if (p.type === 'K') {
+            slide([[-1,-1],[-1,1],[1,-1],[1,1],[-1,0],[1,0],[0,-1],[0,1]], 1);
+          }
+
+          if (state.mods.anime && p.anime && p.anime.id === 'luffy' && p.type !== 'R' && p.type !== 'Q') {
+            slide([[-1,0],[1,0],[0,-1],[0,1]], 2);
+          }
+        }
+      }
+
+      // Deduplicate moves in case Luffy passive overlaps standard orthogonal slides
+      const unique = [];
+      const seen = new Set();
+      for (const m of moves) {
+        const key = `${m.fromR},${m.fromC}->${m.toR},${m.toC}`;
+        if (!seen.has(key)) {
+          seen.add(key);
+          unique.push(m);
+        }
+      }
+
+      // Sort by MVV-LVA + promotion priority for maximum alpha-beta pruning efficiency
+      unique.sort((a, b) => b.orderScore - a.orderScore);
+      return unique;
+    }
+
+    function simulateMoveOnBoard(board, move) {
+      const next = cloneBoardForSearch(board);
+      const attacker = next[move.fromR][move.fromC];
+      const defender = next[move.toR][move.toC];
+      if (!attacker) return next;
+
+      if (defender) {
+        const dist = Math.max(Math.abs(move.fromR - move.toR), Math.abs(move.fromC - move.toC));
+        if (state.mods.anime && defender.anime && defender.anime.id === 'gojo' && dist === 1) {
+          return next; // Attack bounced by Gojo Infinity
+        }
+        if (defender.shield > 0) {
+          defender.shield--;
+          return next; // Shield absorbed the hit
+        }
+        if (state.mods.anime && attacker.anime && attacker.anime.id === 'goku') {
+          attacker.shield++;
+        }
+      }
+
+      next[move.toR][move.toC] = attacker;
+      next[move.fromR][move.fromC] = null;
+      if (attacker.type === 'P' && (move.toR === 0 || move.toR === 7)) {
+        attacker.type = state.mods.kingsBrawl ? 'K' : 'Q';
+      }
+      return next;
+    }
+
+    function quiescenceSearch(board, alpha, beta, isMaximizing, profile, qDepth) {
+      const standPat = evaluateBoardForBlack(board, profile);
+      if (qDepth <= 0 || Math.abs(standPat) >= 90000) return standPat;
+
+      if (isMaximizing) {
+        if (standPat >= beta) return beta;
+        if (standPat > alpha) alpha = standPat;
+        const tacticalMoves = generateSearchMoves(board, 'b', true).filter(m => m.isCapture || m.isPromo);
+        for (const m of tacticalMoves) {
+          const score = quiescenceSearch(simulateMoveOnBoard(board, m), alpha, beta, false, profile, qDepth - 1);
+          if (score >= beta) return beta;
+          if (score > alpha) alpha = score;
+        }
+        return alpha;
+      } else {
+        if (standPat <= alpha) return alpha;
+        if (standPat < beta) beta = standPat;
+        const tacticalMoves = generateSearchMoves(board, 'w', true).filter(m => m.isCapture || m.isPromo);
+        for (const m of tacticalMoves) {
+          const score = quiescenceSearch(simulateMoveOnBoard(board, m), alpha, beta, true, profile, qDepth - 1);
+          if (score <= alpha) return alpha;
+          if (score < beta) beta = score;
+        }
+        return beta;
+      }
+    }
+
+    function alphaBeta(board, depth, alpha, beta, isMaximizing, profile) {
+      const staticScore = evaluateBoardForBlack(board, profile);
+      if (Math.abs(staticScore) >= 90000) {
+        // Prefer faster checkmates/king eliminations
+        return staticScore > 0 ? staticScore + depth * 50 : staticScore - depth * 50;
+      }
+
+      if (depth === 0) {
+        return profile.quiescenceDepth > 0
+          ? quiescenceSearch(board, alpha, beta, isMaximizing, profile, profile.quiescenceDepth)
+          : staticScore;
+      }
+
+      const color = isMaximizing ? 'b' : 'w';
+      const moves = generateSearchMoves(board, color, true);
+      if (moves.length === 0) {
+        return staticScore;
+      }
+
+      if (isMaximizing) {
+        let maxEval = -Infinity;
+        for (const m of moves) {
+          const child = simulateMoveOnBoard(board, m);
+          const ev = alphaBeta(child, depth - 1, alpha, beta, false, profile);
+          if (ev > maxEval) maxEval = ev;
+          if (ev > alpha) alpha = ev;
+          if (beta <= alpha) break;
+        }
+        return maxEval;
+      } else {
+        let minEval = Infinity;
+        for (const m of moves) {
+          const child = simulateMoveOnBoard(board, m);
+          const ev = alphaBeta(child, depth - 1, alpha, beta, true, profile);
+          if (ev < minEval) minEval = ev;
+          if (ev < beta) beta = ev;
+          if (beta <= alpha) break;
+        }
+        return minEval;
+      }
+    }
+
+    function executeAiModActions(profile) {
+      // 1. Draw Card Mod Usage scaled by Elo
+      if (state.mods.drawCard && state.hands.b.length > 0 && Math.random() < profile.modSkill) {
+        const priority = profile.modSkill >= 0.8
+          ? ['meteor', 'promote', 'double', 'freeze', 'shield']
+          : ['freeze', 'shield', 'meteor', 'promote', 'double'];
+
+        for (const desiredId of priority) {
+          const cardIdx = state.hands.b.findIndex(c => c.id === desiredId);
+          if (cardIdx === -1) continue;
+          const card = state.hands.b[cardIdx];
+
+          if (card.id === 'double') {
+            state.hands.b.splice(cardIdx, 1);
+            state.extraMoves += 1;
+            addLog(`🤖 (${state.botElo} ${profile.tier}) played DOUBLE MOVE!`, 'text-purple-300');
+            break;
+          } else if (card.id === 'meteor') {
+            const targets = [];
+            for (let r = 0; r < 8; r++) {
+              for (let c = 0; c < 8; c++) {
+                const p = state.board[r][c];
+                if (p && p.color === 'w' && p.type !== 'K') {
+                  targets.push({ r, c, p, val: PIECE_VALUES[p.type] || 100 });
+                }
+              }
+            }
+            if (targets.length > 0) {
+              targets.sort((a, b) => b.val - a.val);
+              const t = profile.modSkill >= 0.7 ? targets[0] : targets[Math.floor(Math.random() * targets.length)];
+              state.hands.b.splice(cardIdx, 1);
+              state.captured.b.push(t.p);
+              state.board[t.r][t.c] = null;
+              sfx.crash();
+              triggerCrashFeedback(t.r, t.c, '#ff2e55', true);
+              showCallout('AI METEOR STRIKE!', 'text-rose-400');
+              addLog(`🤖☄️ AI (${state.botElo}) Meteor Strike obliterated White’s ${PIECE_NAMES[t.p.type]}!`, 'text-rose-300 font-bold');
+              if (checkVictoryConditions()) {
+                renderAll();
+                return true;
+              }
+              break;
+            }
+          } else if (card.id === 'promote') {
+            const pawns = [];
+            for (let r = 0; r < 8; r++) {
+              for (let c = 0; c < 8; c++) {
+                const p = state.board[r][c];
+                if (p && p.color === 'b' && p.type === 'P') pawns.push({ r, c, p });
+              }
+            }
+            if (pawns.length > 0) {
+              pawns.sort((a, b) => b.r - a.r);
+              const chosen = pawns[0];
+              chosen.p.type = state.mods.kingsBrawl ? 'K' : 'Q';
+              state.hands.b.splice(cardIdx, 1);
+              sfx.cardCast();
+              triggerCrashFeedback(chosen.r, chosen.c, '#ffd60a', false);
+              showCallout('AI PROMO RUSH!', 'text-amber-300');
+              addLog(`🤖👑 AI (${state.botElo}) promoted a Pawn into a ${PIECE_NAMES[chosen.p.type]}!`, 'text-amber-300 font-bold');
+              break;
+            }
+          } else if (card.id === 'freeze') {
+            const targets = [];
+            for (let r = 0; r < 8; r++) {
+              for (let c = 0; c < 8; c++) {
+                const p = state.board[r][c];
+                if (p && p.color === 'w' && p.frozen === 0) {
+                  targets.push({ r, c, p, val: PIECE_VALUES[p.type] || 100 });
+                }
+              }
+            }
+            if (targets.length > 0) {
+              targets.sort((a, b) => b.val - a.val);
+              const t = profile.modSkill >= 0.65 ? targets[0] : targets[Math.floor(Math.random() * targets.length)];
+              state.hands.b.splice(cardIdx, 1);
+              if (!(state.mods.anime && t.p.anime && t.p.anime.id === 'levi')) {
+                t.p.frozen = 1;
+                sfx.shieldBlock();
+                triggerCrashFeedback(t.r, t.c, '#38bdf8', false);
+                addLog(`🤖❄️ AI (${state.botElo}) froze White’s ${PIECE_NAMES[t.p.type]}!`, 'text-sky-300');
+              }
+              break;
+            }
+          } else if (card.id === 'shield') {
+            const friendlies = [];
+            for (let r = 0; r < 8; r++) {
+              for (let c = 0; c < 8; c++) {
+                const p = state.board[r][c];
+                if (p && p.color === 'b') friendlies.push({ r, c, p, val: PIECE_VALUES[p.type] || 100 });
+              }
+            }
+            if (friendlies.length > 0) {
+              friendlies.sort((a, b) => b.val - a.val);
+              const f = friendlies[0];
+              f.p.shield++;
+              state.hands.b.splice(cardIdx, 1);
+              sfx.shieldBlock();
+              triggerCrashFeedback(f.r, f.c, '#00f59b', false);
+              addLog(`🤖🛡️ AI (${state.botElo}) shielded its ${PIECE_NAMES[f.p.type]}!`, 'text-emerald-300');
+              break;
+            }
+          }
+        }
+      }
+
+      // 2. Anime Ultimate Usage scaled by Elo
+      if (state.mods.anime && Math.random() < profile.modSkill * 0.85) {
+        for (let r = 0; r < 8; r++) {
+          for (let c = 0; c < 8; c++) {
+            const p = state.board[r][c];
+            if (!p || p.color !== 'b' || !p.anime || p.animeUsed) continue;
+            const hero = p.anime;
+
+            if (hero.id === 'gojo' || hero.id === 'levi') {
+              const range = hero.id === 'gojo' ? 2 : 1;
+              let bestTarget = null;
+              for (let tr = 0; tr < 8; tr++) {
+                for (let tc = 0; tc < 8; tc++) {
+                  const target = state.board[tr][tc];
+                  const dist = Math.max(Math.abs(r - tr), Math.abs(c - tc));
+                  if (target && target.color === 'w' && dist <= range) {
+                    if (!bestTarget || (PIECE_VALUES[target.type] || 100) > (PIECE_VALUES[bestTarget.p.type] || 100)) {
+                      bestTarget = { r: tr, c: tc, p: target };
+                    }
+                  }
+                }
+              }
+              if (bestTarget && (profile.modSkill < 0.7 || bestTarget.p.type !== 'P')) {
+                p.animeUsed = true;
+                state.captured.b.push(bestTarget.p);
+                state.board[bestTarget.r][bestTarget.c] = null;
+                sfx.animeUltimate();
+                triggerCrashFeedback(bestTarget.r, bestTarget.c, '#b537f2', true);
+                showCallout(`AI ${hero.activeName.toUpperCase()}!`, 'text-purple-300');
+                addLog(`🤖⚡ AI ${hero.name} used ${hero.activeName} on White’s ${PIECE_NAMES[bestTarget.p.type]}!`, 'text-cyan-300 font-bold');
+                if (checkVictoryConditions()) {
+                  renderAll();
+                  return true;
+                }
+                return false;
+              }
+            } else if (hero.id === 'luffy' && profile.modSkill >= 0.6) {
+              p.animeUsed = true;
+              state.extraMoves += 1;
+              sfx.animeUltimate();
+              triggerCrashFeedback(r, c, '#ffd60a', false);
+              showCallout('AI GEAR FIFTH!', 'text-amber-300');
+              addLog(`🤖👒 AI Luffy activated GUM-GUM GATLING for an extra move!`, 'text-amber-300 font-bold');
+              return false;
+            }
+          }
+        }
+      }
+      return false;
+    }
+
+    function chooseBestMoveForBot(rootMoves, profile) {
+      if (rootMoves.length === 1) return rootMoves[0];
+
+      // Beginner & Casual Blunder Roll: picks a random or weak move
+      if (Math.random() < profile.blunderChance) {
+        return rootMoves[Math.floor(Math.random() * rootMoves.length)];
+      }
+
+      // 400 Elo (depth 0): Shallow evaluation with high randomness
+      if (profile.depth === 0) {
+        const scored = rootMoves.map(m => {
+          const nextBoard = simulateMoveOnBoard(state.board, m);
+          const ev = evaluateBoardForBlack(nextBoard, profile) + (Math.random() - 0.5) * profile.noise;
+          return { move: m, score: ev };
+        });
+        scored.sort((a, b) => b.score - a.score);
+        return scored[0].move;
+      }
+
+      // Iterative deepening from depth 1 up to profile.depth with alpha-beta pruning
+      let bestMove = rootMoves[0];
+      let orderedMoves = [...rootMoves];
+
+      for (let d = 1; d <= profile.depth; d++) {
+        let alpha = -Infinity;
+        const beta = Infinity;
+        const currentScored = [];
+
+        for (const m of orderedMoves) {
+          const nextBoard = simulateMoveOnBoard(state.board, m);
+          let evalScore = alphaBeta(nextBoard, d - 1, alpha, beta, false, profile);
+          if (d === profile.depth && profile.noise > 0) {
+            evalScore += (Math.random() - 0.5) * profile.noise;
+          }
+          currentScored.push({ move: m, score: evalScore });
+          if (evalScore > alpha) {
+            alpha = evalScore;
+          }
+        }
+
+        currentScored.sort((a, b) => b.score - a.score);
+        bestMove = currentScored[0].move;
+        // Re-order root moves for the next deeper iteration
+        orderedMoves = currentScored.map(item => item.move);
+
+        // Stop early if forced King elimination / checkmate found
+        if (currentScored[0].score >= 90000) break;
+      }
+
+      return bestMove;
+    }
+
+    function runAiTurn() {
+      const profile = getAiProfile(state.botElo);
+
+      // Execute mod abilities first
+      if (executeAiModActions(profile)) return;
+
+      // Gather legal moves for Black (respecting active UNO rules & freezes)
+      const rootMoves = generateSearchMoves(state.board, 'b', false);
+
+      // If no legal moves (e.g. UNO lock or frozen), draw UNO card intelligently or pass
+      if (rootMoves.length === 0) {
+        if (state.mods.uno) {
+          const otherColors = UNO_COLORS.filter(c => c !== state.unoActiveColor);
+          if (profile.modSkill >= 0.7) {
+            let bestColor = otherColors[0];
+            let bestCount = -1;
+            for (const col of otherColors) {
+              let count = 0;
+              for (let r = 0; r < 8; r++) {
+                for (let c = 0; c < 8; c++) {
+                  const p = state.board[r][c];
+                  if (p && p.color === 'b' && p.unoColor === col && p.frozen === 0) count++;
+                }
+              }
+              if (count > bestCount) {
+                bestCount = count;
+                bestColor = col;
+              }
+            }
+            state.unoActiveColor = bestColor;
+          } else {
+            state.unoActiveColor = otherColors[Math.floor(Math.random() * otherColors.length)];
+          }
+          state.unoLastType = null;
+          addLog(`🤖🎴 AI (${state.botElo} ${profile.tier}) drew a UNO card! Active color: ${state.unoActiveColor.toUpperCase()}`, 'text-rose-300');
+        } else {
+          addLog(`🤖 AI (${state.botElo} ${profile.tier}) has no legal moves and passes turn.`, 'text-slate-400');
+        }
+        endTurnStep(false);
+        return;
+      }
+
+      const chosen = chooseBestMoveForBot(rootMoves, profile);
+      executeMove(chosen.fromR, chosen.fromC, chosen.toR, chosen.toC);
+    }
+
+    function isUnoLegalPiece(piece) {
+      if (!state.mods.uno) return true;
+      if (piece.unoColor === state.unoActiveColor) return true;
+      if (state.unoLastType && piece.type === state.unoLastType) return true;
+      return false;
+    }
+
+    function getLegalMovesForPiece(r, c) {
+      const piece = state.board[r][c];
+      if (!piece) return [];
+      if (piece.frozen > 0) return [];
+      if (state.mods.uno && !isUnoLegalPiece(piece)) return [];
+
+      const moves = [];
+      const dir = piece.color === 'w' ? -1 : 1;
+      const startRow = piece.color === 'w' ? 6 : 1;
+
+      const addMove = (tr, tc, isCaptureOnly = false, isMoveOnly = false) => {
+        if (!inBounds(tr, tc)) return false;
+        const target = state.board[tr][tc];
+        if (!target) {
+          if (!isCaptureOnly) moves.push({ r: tr, c: tc, isCapture: false });
+          return true; // keep sliding
+        } else {
+          if (target.color !== piece.color && !isMoveOnly) {
+            moves.push({ r: tr, c: tc, isCapture: true });
+          }
+          return false; // blocked
+        }
+      };
+
+      const slideDirs = (dirs, maxDist = 8) => {
+        for (const [dr, dc] of dirs) {
+          for (let step = 1; step <= maxDist; step++) {
+            if (!addMove(r + dr * step, c + dc * step)) break;
+          }
+        }
+      };
+
+      if (piece.type === 'P') {
+        // Forward 1
+        if (addMove(r + dir, c, false, true)) {
+          // Forward 2 from start
+          if (r === startRow) {
+            addMove(r + dir * 2, c, false, true);
+          }
+        }
+        // Diagonal captures
+        addMove(r + dir, c - 1, true, false);
+        addMove(r + dir, c + 1, true, false);
+      } else if (piece.type === 'N') {
+        const jumps = [[-2,-1],[-2,1],[-1,-2],[-1,2],[1,-2],[1,2],[2,-1],[2,1]];
+        jumps.forEach(([dr, dc]) => addMove(r + dr, c + dc));
+      } else if (piece.type === 'B') {
+        slideDirs([[-1,-1],[-1,1],[1,-1],[1,1]]);
+      } else if (piece.type === 'R') {
+        slideDirs([[-1,0],[1,0],[0,-1],[0,1]]);
+      } else if (piece.type === 'Q') {
+        slideDirs([[-1,-1],[-1,1],[1,-1],[1,1],[-1,0],[1,0],[0,-1],[0,1]]);
+      } else if (piece.type === 'K') {
+        slideDirs([[-1,-1],[-1,1],[1,-1],[1,1],[-1,0],[1,0],[0,-1],[0,1]], 1);
+      }
+
+      // Anime Passive: Luffy Gear Bounce (+2 orthogonal slide)
+      if (state.mods.anime && piece.anime && piece.anime.id === 'luffy' && piece.type !== 'R' && piece.type !== 'Q') {
+        slideDirs([[-1,0],[1,0],[0,-1],[0,1]], 2);
+      }
+
+      // Deduplicate moves
+      const unique = [];
+      const seen = new Set();
+      for (const m of moves) {
+        const key = `${m.r},${m.c}`;
+        if (!seen.has(key)) {
+          seen.add(key);
+          unique.push(m);
+        }
+      }
+      return unique;
+    }
+
+    function hasAnyLegalMove(color) {
+      for (let r = 0; r < 8; r++) {
+        for (let c = 0; c < 8; c++) {
+          const p = state.board[r][c];
+          if (p && p.color === color) {
+            if (getLegalMovesForPiece(r, c).length > 0) return true;
+          }
+        }
+      }
+      return false;
+    }
+
+    function isKingInCheck(color) {
+      if (state.mods.kingsBrawl) return false; // Last King Standing mode has no check
+      let kingPos = null;
+      for (let r = 0; r < 8; r++) {
+        for (let c = 0; c < 8; c++) {
+          const p = state.board[r][c];
+          if (p && p.color === color && p.type === 'K') {
+            kingPos = { r, c };
+            break;
+          }
+        }
+      }
+      if (!kingPos) return false;
+
+      const opp = color === 'w' ? 'b' : 'w';
+      for (let r = 0; r < 8; r++) {
+        for (let c = 0; c < 8; c++) {
+          const p = state.board[r][c];
+          if (p && p.color === opp && p.frozen === 0) {
+            // Temporarily bypass UNO color filter to check pure attack threat
+            const savedUno = state.mods.uno;
+            state.mods.uno = false;
+            const oppMoves = getLegalMovesForPiece(r, c);
+            state.mods.uno = savedUno;
+            if (oppMoves.some(m => m.r === kingPos.r && m.c === kingPos.c)) {
+              return true;
+            }
+          }
+        }
+      }
+      return false;
+    }
+
+    // =========================================================================
+    // 8. EXECUTING MOVES, CRASH CAPTURES, UNO & ANIME TRIGGERS
+    // =========================================================================
+    function handleTileClick(r, c) {
+      if (state.gameOver || state.aiThinking || state.pendingWild) return;
+      if (state.mode === 'ai' && state.turn === 'b') return;
+
+      // 1. Handle Active Targeting Mode (Cards or Anime Abilities)
+      if (state.targeting) {
+        handleTargetSelection(r, c);
+        return;
+      }
+
+      const clickedPiece = state.board[r][c];
+
+      // 2. Check if clicking a valid destination move for currently selected piece
+      if (state.selected) {
+        const move = state.validMoves.find(m => m.r === r && m.c === c);
+        if (move) {
+          executeMove(state.selected.r, state.selected.c, r, c);
+          return;
+        }
+      }
+
+      // 3. Select a friendly piece (or inspect enemy anime piece)
+      if (clickedPiece) {
+        if (clickedPiece.color === state.turn) {
+          if (clickedPiece.frozen > 0) {
+            addLog(`❄️ That ${PIECE_NAMES[clickedPiece.type]} is FROZEN this turn!`, 'text-sky-300');
+            sfx.shieldBlock();
+          } else if (state.mods.uno && !isUnoLegalPiece(clickedPiece)) {
+            addLog(`🌈 UNO RULE: Must match ${state.unoActiveColor.toUpperCase()} color${state.unoLastType ? ` or ${PIECE_NAMES[state.unoLastType]}` : ''}!`, 'text-rose-300');
+            sfx.shieldBlock();
+          }
+          state.selected = { r, c };
+          state.validMoves = getLegalMovesForPiece(r, c);
+          renderAll();
+        } else {
+          // Allow inspecting enemy piece if Anime mod is active
+          state.selected = { r, c };
+          state.validMoves = [];
+          renderAll();
+        }
+      } else {
+        state.selected = null;
+        state.validMoves = [];
+        renderAll();
+      }
+    }
+
+    function executeMove(fromR, fromC, toR, toC) {
+      const attacker = state.board[fromR][fromC];
+      const defender = state.board[toR][toC];
+      if (!attacker) return;
+
+      let triggerUnoEvent = null;
+      let grantExtraTurn = false;
+
+      if (defender) {
+        // Check Anime Passive: Gojo Limitless (immune to adjacent 1-tile captures)
+        const dist = Math.max(Math.abs(fromR - toR), Math.abs(fromC - toC));
+        if (state.mods.anime && defender.anime && defender.anime.id === 'gojo' && dist === 1) {
+          sfx.shieldBlock();
+          triggerCrashFeedback(toR, toC, '#00d2ff', false);
+          showCallout('INFINITY BARRIER!', 'text-cyan-300');
+          addLog(`♾️ GOJO’S INFINITY blocked ${attacker.color === 'w' ? 'White' : 'Black'}'s close-range attack!`, 'text-cyan-300 font-bold');
+          state.selected = null;
+          state.validMoves = [];
+          endTurnStep(false);
+          return;
+        }
+
+        // Check Aegis Shield
+        if (defender.shield > 0) {
+          defender.shield--;
+          sfx.shieldBlock();
+          triggerCrashFeedback(toR, toC, '#00f59b', false);
+          showCallout('SHIELD BLOCKED!', 'text-emerald-300');
+          addLog(`🛡️ SHIELD SHATTERED! ${defender.color === 'w' ? 'White' : 'Black'}'s ${PIECE_NAMES[defender.type]} survived the crash!`, 'text-emerald-300 font-bold');
+          state.selected = null;
+          state.validMoves = [];
+          endTurnStep(false);
+          return;
+        }
+
+        // CRASH CAPTURE!
+        sfx.crash();
+        const isMega = defender.type === 'Q' || defender.type === 'K';
+        triggerCrashFeedback(toR, toC, UNO_HEX[attacker.unoColor] || '#ff2e55', isMega);
+        showCallout(isMega ? 'MEGA CRASH!!' : 'CRASH!!', 'text-rose-400');
+
+        state.captured[attacker.color].push(defender);
+        addLog(`💥 ${attacker.color === 'w' ? 'White' : 'Black'} ${PIECE_NAMES[attacker.type]} CRASHED ${defender.color === 'w' ? 'White' : 'Black'} ${PIECE_NAMES[defender.type]}!`, 'text-rose-300 font-semibold');
+
+        // Anime Passive: Goku Zenkai Shield on capture
+        if (state.mods.anime && attacker.anime && attacker.anime.id === 'goku') {
+          attacker.shield++;
+          addLog(`🐉 GOKU ZENKAI! Gained +1 Aegis Shield after capture!`, 'text-amber-300');
+        }
+
+        // UNO Capture Effect!
+        if (state.mods.uno) {
+          const effects = ['REVERSE', 'SKIP', 'DRAW +2', 'WILD'];
+          triggerUnoEvent = effects[Math.floor(Math.random() * effects.length)];
+        }
+      } else {
+        sfx.move();
+      }
+
+      // Move piece on grid
+      state.board[toR][toC] = attacker;
+      state.board[fromR][fromC] = null;
+      attacker.hasMoved = true;
+      state.lastMove = { fromR, fromC, toR, toC };
+
+      // Pawn Promotion
+      if (attacker.type === 'P' && (toR === 0 || toR === 7)) {
+        attacker.type = state.mods.kingsBrawl ? 'K' : 'Q';
+        addLog(`👑 ${attacker.color === 'w' ? 'White' : 'Black'} Pawn promoted to ${PIECE_NAMES[attacker.type]}!`, 'text-amber-300 font-bold');
+        showCallout('PROMOTION!', 'text-amber-300');
+      }
+
+      // Update UNO State
+      if (state.mods.uno) {
+        state.unoActiveColor = attacker.unoColor;
+        state.unoLastType = attacker.type;
+        // Cycle piece's UNO color to keep the board dynamic
+        attacker.unoColor = UNO_COLORS[(UNO_COLORS.indexOf(attacker.unoColor) + 1) % 4];
+      }
+
+      // Resolve UNO Capture Effects
+      if (triggerUnoEvent) {
+        sfx.unoCall();
+        if (triggerUnoEvent === 'REVERSE' || triggerUnoEvent === 'SKIP') {
+          grantExtraTurn = true;
+          showCallout(`UNO ${triggerUnoEvent}!`, 'text-amber-300');
+          addLog(`🌈 UNO ${triggerUnoEvent}! ${attacker.color === 'w' ? 'White' : 'Black'} gets an immediate bonus turn!`, 'text-amber-300 font-bold');
+        } else if (triggerUnoEvent === 'DRAW +2') {
+          const oppColor = attacker.color === 'w' ? 'b' : 'w';
+          spawnBonusPawns(oppColor, 2);
+          showCallout('UNO +2 PAWNS!', 'text-rose-400');
+          addLog(`🌈 UNO +2! Spawned 2 chaotic pawns onto ${oppColor === 'w' ? 'White' : 'Black'}'s side!`, 'text-rose-300 font-bold');
+        } else if (triggerUnoEvent === 'WILD') {
+          showCallout('UNO WILD!', 'text-cyan-300');
+          if (state.mode === 'ai' && attacker.color === 'b') {
+            state.unoActiveColor = UNO_COLORS[Math.floor(Math.random() * 4)];
+            addLog(`🌈 AI played UNO WILD! Active color is now ${state.unoActiveColor.toUpperCase()}!`, 'text-cyan-300 font-bold');
+          } else {
+            state.pendingWild = true;
+            state.selected = null;
+            state.validMoves = [];
+            renderAll();
+            return; // Wait for player to pick color before ending turn
+          }
+        }
+      }
+
+      state.selected = null;
+      state.validMoves = [];
+
+      // Check Victory Conditions
+      if (checkVictoryConditions()) {
+        renderAll();
+        return;
+      }
+
+      endTurnStep(grantExtraTurn);
+    }
+
+    function chooseWildColor(color) {
+      state.unoActiveColor = color;
+      state.pendingWild = false;
+      sfx.unoCall();
+      addLog(`🌈 WILD COLOR SET TO ${color.toUpperCase()}!`, 'text-amber-300 font-bold');
+      if (checkVictoryConditions()) {
+        renderAll();
+        return;
+      }
+      endTurnStep(false);
+    }
+
+    function spawnBonusPawns(color, count) {
+      const emptySquares = [];
+      const rows = color === 'w' ? [6, 5, 4] : [1, 2, 3];
+      for (const r of rows) {
+        for (let c = 0; c < 8; c++) {
+          if (!state.board[r][c]) emptySquares.push({ r, c });
+        }
+      }
+      for (let i = 0; i < count && emptySquares.length > 0; i++) {
+        const idx = Math.floor(Math.random() * emptySquares.length);
+        const { r, c } = emptySquares.splice(idx, 1)[0];
+        state.board[r][c] = createPiece(color, 'P');
+      }
+    }
+
+    function endTurnStep(grantExtraTurn) {
+      if (grantExtraTurn) {
+        state.extraMoves++;
+      }
+
+      if (state.extraMoves > 0) {
+        state.extraMoves--;
+        renderAll();
+        if (state.mode === 'ai' && state.turn === 'b' && !state.gameOver) {
+          scheduleAiTurn();
+        }
+        return;
+      }
+
+      // Thaw frozen pieces belonging to the player who just finished their turn
+      for (let r = 0; r < 8; r++) {
+        for (let c = 0; c < 8; c++) {
+          const p = state.board[r][c];
+          if (p && p.color === state.turn && p.frozen > 0) {
+            p.frozen--;
+          }
+        }
+      }
+
+      // Switch Turn
+      state.turn = state.turn === 'w' ? 'b' : 'w';
+      if (state.turn === 'w') state.turnNumber++;
+
+      // Draw Card Mod: Draw 1 card at start of turn
+      if (state.mods.drawCard) {
+        drawActionCard(state.turn, 1);
+      }
+
+      renderAll();
+
+      // Trigger AI if Black's turn in AI mode
+      if (state.mode === 'ai' && state.turn === 'b' && !state.gameOver) {
+        scheduleAiTurn();
+      }
+    }
+
+    function checkVictoryConditions() {
+      let wKings = 0;
+      let bKings = 0;
+      for (let r = 0; r < 8; r++) {
+        for (let c = 0; c < 8; c++) {
+          const p = state.board[r][c];
+          if (p && p.type === 'K') {
+            if (p.color === 'w') wKings++;
+            else bKings++;
+          }
+        }
+      }
+
+      if (wKings === 0) {
+        triggerGameOver('BLACK WINS!', state.mods.kingsBrawl ? 'All White Kings have been eliminated!' : 'White’s King was crushed!');
+        return true;
+      }
+      if (bKings === 0) {
+        triggerGameOver('WHITE WINS!', state.mods.kingsBrawl ? 'All Black Kings have been eliminated!' : 'Black’s King was crushed!');
+        return true;
+      }
+      return false;
+    }
+
+    function triggerGameOver(title, reason) {
+      state.gameOver = true;
+      sfx.animeUltimate();
+      document.getElementById('gameover-title').textContent = title;
+      document.getElementById('gameover-reason').textContent = reason;
+      document.getElementById('gameover-modal').classList.remove('hidden');
+      addLog(`🏆 GAME OVER: ${title} — ${reason}`, 'text-amber-300 font-bold');
+    }
+
+    // =========================================================================
+    // 9. DRAW CARD MOD & ANIME ABILITIES SYSTEM
+    // =========================================================================
+    function drawActionCard(color, count = 1) {
+      for (let i = 0; i < count; i++) {
+        if (state.hands[color].length >= 4) break;
+        const template = ACTION_CARDS[Math.floor(Math.random() * ACTION_CARDS.length)];
+        state.hands[color].push({ ...template, uid: Math.random().toString(36).slice(2) });
+      }
+      if (color === 'w' || state.mode === 'pvp') {
+        sfx.cardDraw();
+      }
+    }
+
+    function playActionCard(index) {
+      if (state.gameOver || state.aiThinking || state.pendingWild) return;
+      if (state.mode === 'ai' && state.turn === 'b') return;
+
+      const hand = state.hands[state.turn];
+      const card = hand[index];
+      if (!card) return;
+
+      if (!card.needsTarget) {
+        // Instant card (e.g. Double Move)
+        hand.splice(index, 1);
+        if (card.id === 'double') {
+          state.extraMoves += 1;
+          sfx.cardCast();
+          showCallout('DOUBLE MOVE!', 'text-purple-300');
+          addLog(`⚡ ${state.turn === 'w' ? 'White' : 'Black'} played DOUBLE MOVE! Take 2 actions!`, 'text-purple-300 font-bold');
+        }
+        renderAll();
+        return;
+      }
+
+      // Enter Targeting Mode
+      state.targeting = {
+        source: 'card',
+        cardIndex: index,
+        card,
+        step: 1,
+        firstTarget: null
+      };
+      state.selected = null;
+      state.validMoves = [];
+      renderAll();
+    }
+
+    function activateAnimeSkill(r, c) {
+      if (state.gameOver || state.aiThinking || state.pendingWild) return;
+      const piece = state.board[r][c];
+      if (!piece || !piece.anime || piece.animeUsed || piece.color !== state.turn) return;
+
+      const hero = piece.anime;
+
+      if (hero.targetType === 'instant') {
+        // Luffy Gum-Gum Gatling: Extra Move!
+        piece.animeUsed = true;
+        state.extraMoves += 1;
+        sfx.animeUltimate();
+        triggerCrashFeedback(r, c, '#ffd60a', false);
+        showCallout('GEAR FIFTH!', 'text-amber-300');
+        addLog(`👒 LUFFY activated GUM-GUM GATLING! Gained an extra move!`, 'text-amber-300 font-bold');
+        renderAll();
+        return;
+      }
+
+      state.targeting = {
+        source: 'anime',
+        piecePos: { r, c },
+        piece,
+        hero
+      };
+      renderAll();
+    }
+
+    function cancelTargeting() {
+      state.targeting = null;
+      renderAll();
+    }
+
+    function isValidTargetSquare(r, c) {
+      if (!state.targeting) return false;
+      const target = state.board[r][c];
+      const turn = state.turn;
+
+      if (state.targeting.source === 'card') {
+        const type = state.targeting.card.needsTarget;
+        if (type === 'enemy_non_king') return target && target.color !== turn && target.type !== 'K';
+        if (type === 'enemy_any') return target && target.color !== turn;
+        if (type === 'friendly_pawn') return target && target.color === turn && target.type === 'P';
+        if (type === 'friendly_any') return target && target.color === turn;
+        if (type === 'friendly_swap_1') return target && target.color === turn && target.type !== 'K';
+        if (type === 'friendly_swap_2') {
+          const first = state.targeting.firstTarget;
+          return target && target.color === turn && target.type !== 'K' && (first.r !== r || first.c !== c);
+        }
+      } else if (state.targeting.source === 'anime') {
+        const { piecePos, hero } = state.targeting;
+        const dist = Math.max(Math.abs(piecePos.r - r), Math.abs(piecePos.c - c));
+        if (hero.targetType === 'enemy_range_2') return target && target.color !== turn && dist <= 2;
+        if (hero.targetType === 'enemy_adj') return target && target.color !== turn && dist === 1;
+        if (hero.targetType === 'empty_adj') return !target && dist === 1;
+        if (hero.targetType === 'empty_home') {
+          const homeRows = turn === 'w' ? [4, 5, 6, 7] : [0, 1, 2, 3];
+          return !target && homeRows.includes(r);
+        }
+      }
+      return false;
+    }
+
+    function handleTargetSelection(r, c) {
+      if (!isValidTargetSquare(r, c)) {
+        addLog('⚠️ Invalid target for this ability!', 'text-slate-400');
+        return;
+      }
+
+      const target = state.board[r][c];
+
+      if (state.targeting.source === 'card') {
+        const { card, cardIndex } = state.targeting;
+        const hand = state.hands[state.turn];
+
+        if (card.id === 'meteor') {
+          hand.splice(cardIndex, 1);
+          state.captured[state.turn].push(target);
+          state.board[r][c] = null;
+          sfx.crash();
+          triggerCrashFeedback(r, c, '#ff2e55', true);
+          showCallout('METEOR STRIKE!', 'text-rose-400');
+          addLog(`☄️ METEOR STRIKE obliterated ${PIECE_NAMES[target.type]}!`, 'text-rose-300 font-bold');
+        } else if (card.id === 'freeze') {
+          hand.splice(cardIndex, 1);
+          if (state.mods.anime && target.anime && target.anime.id === 'levi') {
+            addLog(`⚔️ LEVI is immune to Cryo Freeze!`, 'text-cyan-300');
+          } else {
+            target.frozen = 1;
+            sfx.shieldBlock();
+            triggerCrashFeedback(r, c, '#38bdf8', false);
+            showCallout('CRYO FREEZE!', 'text-sky-300');
+            addLog(`❄️ ${PIECE_NAMES[target.type]} is FROZEN for 1 turn!`, 'text-sky-300 font-bold');
+          }
+        } else if (card.id === 'promote') {
+          hand.splice(cardIndex, 1);
+          target.type = state.mods.kingsBrawl ? 'K' : 'Q';
+          sfx.cardCast();
+          triggerCrashFeedback(r, c, '#ffd60a', false);
+          showCallout('PROMOTION RUSH!', 'text-amber-300');
+          addLog(`👑 Pawn instantly promoted to ${PIECE_NAMES[target.type]}!`, 'text-amber-300 font-bold');
+        } else if (card.id === 'shield') {
+          hand.splice(cardIndex, 1);
+          target.shield++;
+          sfx.shieldBlock();
+          triggerCrashFeedback(r, c, '#00f59b', false);
+          showCallout('AEGIS SHIELD!', 'text-emerald-300');
+          addLog(`🛡️ ${PIECE_NAMES[target.type]} gained an Aegis Shield!`, 'text-emerald-300 font-bold');
+        } else if (card.id === 'teleport') {
+          if (state.targeting.step === 1) {
+            state.targeting.step = 2;
+            state.targeting.firstTarget = { r, c };
+            state.targeting.card.needsTarget = 'friendly_swap_2';
+            renderAll();
+            return;
+          } else {
+            const first = state.targeting.firstTarget;
+            const p1 = state.board[first.r][first.c];
+            state.board[first.r][first.c] = target;
+            state.board[r][c] = p1;
+            card.needsTarget = 'friendly_swap_1';
+            hand.splice(cardIndex, 1);
+            sfx.cardCast();
+            triggerCrashFeedback(r, c, '#00d2ff', false);
+            showCallout('QUANTUM SWAP!', 'text-cyan-300');
+            addLog(`🌀 Swapped positions of ${PIECE_NAMES[p1.type]} and ${PIECE_NAMES[target.type]}!`, 'text-cyan-300 font-bold');
+          }
+        }
+
+        state.targeting = null;
+        checkVictoryConditions();
+        renderAll();
+        return;
+      }
+
+      if (state.targeting.source === 'anime') {
+        const { piecePos, piece, hero } = state.targeting;
+        piece.animeUsed = true;
+        sfx.animeUltimate();
+
+        if (hero.id === 'gojo') {
+          state.captured[state.turn].push(target);
+          state.board[r][c] = null;
+          triggerCrashFeedback(r, c, '#b537f2', true);
+          showCallout('HOLLOW PURPLE!', 'text-purple-300');
+          addLog(`♾️ GOJO unleashed HOLLOW PURPLE, erasing ${PIECE_NAMES[target.type]}!`, 'text-purple-300 font-bold');
+        } else if (hero.id === 'levi') {
+          state.captured[state.turn].push(target);
+          state.board[r][c] = null;
+          triggerCrashFeedback(r, c, '#00f59b', false);
+          showCallout('SPIN SLASH!', 'text-emerald-300');
+          addLog(`⚔️ LEVI sliced ${PIECE_NAMES[target.type]} with ODM Spin Slash!`, 'text-emerald-300 font-bold');
+        } else if (hero.id === 'naruto') {
+          state.board[r][c] = createPiece(state.turn, 'P');
+          triggerCrashFeedback(r, c, '#ffd60a', false);
+          showCallout('SHADOW CLONE!', 'text-amber-300');
+          addLog(`🦊 NARUTO summoned a Shadow Clone Pawn!`, 'text-amber-300 font-bold');
+        } else if (hero.id === 'goku') {
+          state.board[r][c] = piece;
+          state.board[piecePos.r][piecePos.c] = null;
+          triggerCrashFeedback(r, c, '#00d2ff', false);
+          showCallout('INSTANT TRANSMISSION!', 'text-cyan-300');
+          addLog(`🐉 GOKU teleported across the arena!`, 'text-cyan-300 font-bold');
+        }
+
+        state.targeting = null;
+        checkVictoryConditions();
+        renderAll();
+      }
+    }
+
+    function drawUnoAction() {
+      if (state.gameOver || state.aiThinking || state.pendingWild) return;
+      if (state.mode === 'ai' && state.turn === 'b') return;
+
+      sfx.unoCall();
+      const prevColor = state.unoActiveColor;
+      const otherColors = UNO_COLORS.filter(c => c !== prevColor);
+      state.unoActiveColor = otherColors[Math.floor(Math.random() * otherColors.length)];
+      state.unoLastType = null; // Drawing resets piece-type lock to ANY
+
+      showCallout(`UNO DRAW: ${state.unoActiveColor.toUpperCase()}!`, 'text-amber-300');
+      addLog(`🎴 ${state.turn === 'w' ? 'White' : 'Black'} drew a UNO card! Active color changed to ${state.unoActiveColor.toUpperCase()} (Turn passed).`, 'text-rose-300 font-bold');
+
+      state.selected = null;
+      state.validMoves = [];
+      state.targeting = null;
+      endTurnStep(false);
+    }
+
+    // =========================================================================
+    // 11. UI RENDERING ENGINE
+    // =========================================================================
+    function addLog(text, colorClass = 'text-slate-300') {
+      const logEl = document.getElementById('battle-log');
+      const item = document.createElement('div');
+      item.className = `p-2 rounded-lg bg-slate-900/90 border border-slate-800/90 leading-snug ${colorClass}`;
+      item.textContent = text;
+      logEl.prepend(item);
+    }
+
+    function renderAll() {
+      renderBoard();
+      renderHud();
+      renderHands();
+      renderAnimeInspector();
+    }
+
+    function renderBoard() {
+      const boardEl = document.getElementById('chess-board');
+      boardEl.innerHTML = '';
+
+      const inCheckWhite = isKingInCheck('w');
+      const inCheckBlack = isKingInCheck('b');
+
+      for (let r = 0; r < 8; r++) {
+        for (let c = 0; c < 8; c++) {
+          const isLight = (r + c) % 2 === 0;
+          const tile = document.createElement('div');
+          tile.dataset.r = r;
+          tile.dataset.c = c;
+
+          let classes = `relative flex items-center justify-center cursor-pointer transition-colors ${isLight ? 'tile-light' : 'tile-dark'}`;
+
+          if (state.lastMove && ((state.lastMove.fromR === r && state.lastMove.fromC === c) || (state.lastMove.toR === r && state.lastMove.toC === c))) {
+            classes += ' tile-last-move';
+          }
+
+          if (state.selected && state.selected.r === r && state.selected.c === c) {
+            classes += ' tile-selected';
+          }
+
+          const piece = state.board[r][c];
+          if (piece && piece.type === 'K' && ((piece.color === 'w' && inCheckWhite) || (piece.color === 'b' && inCheckBlack))) {
+            classes += ' tile-check';
+          }
+
+          if (state.targeting && isValidTargetSquare(r, c)) {
+            classes += ' tile-target-card';
+          }
+
+          tile.className = classes;
+          tile.onclick = () => handleTileClick(r, c);
+
+          // Valid move indicator dot / capture ring
+          const validMove = state.validMoves.find(m => m.r === r && m.c === c);
+          if (validMove) {
+            const indicator = document.createElement('div');
+            if (validMove.isCapture) {
+              indicator.className = 'absolute inset-1 rounded-xl border-4 border-rose-500/80 bg-rose-500/20 pointer-events-none animate-pulse';
+            } else {
+              indicator.className = 'w-3.5 h-3.5 sm:w-4 sm:h-4 rounded-full bg-amber-400/80 shadow-[0_0_8px_#ffd60a] pointer-events-none';
+            }
+            tile.appendChild(indicator);
+          }
+
+          // Render Piece
+          if (piece) {
+            const pieceWrap = document.createElement('div');
+            const isRecentDest = state.lastMove && state.lastMove.toR === r && state.lastMove.toC === c;
+            let pClasses = `relative w-[82%] h-[82%] rounded-xl flex items-center justify-center text-3xl sm:text-4xl md:text-[42px] leading-none transition-transform ${isRecentDest ? 'piece-slam' : ''}`;
+
+            if (state.mods.uno) {
+              pClasses += ` uno-${piece.unoColor}`;
+              if (piece.color === state.turn && isUnoLegalPiece(piece)) {
+                pClasses += ' scale-105';
+              } else if (piece.color === state.turn) {
+                pClasses += ' opacity-55';
+              }
+            }
+
+            if (piece.frozen > 0) {
+              pClasses += ' frozen-piece';
+            }
+
+            pieceWrap.className = pClasses;
+
+            const symbolSpan = document.createElement('span');
+            symbolSpan.textContent = PIECE_SYMBOLS[piece.color][piece.type];
+            symbolSpan.className = piece.color === 'w'
+              ? 'text-white drop-shadow-[0_2px_4px_rgba(0,0,0,0.9)]'
+              : 'text-slate-950 drop-shadow-[0_0_2px_rgba(255,255,255,0.85)]';
+            pieceWrap.appendChild(symbolSpan);
+
+            // Shield Badge
+            if (piece.shield > 0) {
+              const sBadge = document.createElement('span');
+              sBadge.className = 'absolute -top-1 -left-1 text-xs bg-emerald-500 text-slate-950 rounded-full w-4 h-4 flex items-center justify-center font-bold shadow';
+              sBadge.textContent = '🛡';
+              pieceWrap.appendChild(sBadge);
+            }
+
+            // Frozen Badge
+            if (piece.frozen > 0) {
+              const fBadge = document.createElement('span');
+              fBadge.className = 'absolute inset-0 bg-sky-400/35 rounded-xl flex items-center justify-center text-lg border border-sky-300';
+              fBadge.textContent = '❄️';
+              pieceWrap.appendChild(fBadge);
+            }
+
+            // Anime Character Badge
+            if (state.mods.anime && piece.anime) {
+              const aBadge = document.createElement('span');
+              aBadge.className = `absolute -bottom-1 -right-1 text-[11px] rounded-full w-4 h-4 sm:w-5 sm:h-5 flex items-center justify-center border shadow ${piece.animeUsed ? 'bg-slate-800 border-slate-600 opacity-60' : 'bg-cyan-500 border-white text-slate-950'}`;
+              aBadge.textContent = piece.anime.badge;
+              pieceWrap.appendChild(aBadge);
+            }
+
+            tile.appendChild(pieceWrap);
+          }
+
+          boardEl.appendChild(tile);
+        }
+      }
+    }
+
+    function renderHud() {
+      // Turn Indicator
+      document.getElementById('turn-count-badge').textContent = `Turn ${state.turnNumber}`;
+      const dot = document.getElementById('turn-dot');
+      const label = document.getElementById('turn-label');
+      if (state.turn === 'w') {
+        dot.className = 'w-3.5 h-3.5 rounded-full bg-white shadow-[0_0_10px_#fff]';
+        label.textContent = "WHITE'S TURN";
+        label.className = 'font-arcade text-lg font-bold text-white';
+      } else {
+        dot.className = 'w-3.5 h-3.5 rounded-full bg-rose-500 shadow-[0_0_10px_#ff2e55]';
+        label.textContent = state.mode === 'ai' ? "AI'S TURN..." : "BLACK'S TURN";
+        label.className = 'font-arcade text-lg font-bold text-rose-400';
+      }
+
+      const extraBadge = document.getElementById('extra-turn-badge');
+      if (state.extraMoves > 0) {
+        extraBadge.classList.remove('hidden');
+        extraBadge.textContent = `+${state.extraMoves} EXTRA MOVE`;
+      } else {
+        extraBadge.classList.add('hidden');
+      }
+
+      // King's Brawl Counter
+      const brawlHud = document.getElementById('kings-brawl-hud');
+      if (state.mods.kingsBrawl) {
+        brawlHud.classList.remove('hidden');
+        let wK = 0, bK = 0;
+        for (let r = 0; r < 8; r++) {
+          for (let c = 0; c < 8; c++) {
+            const p = state.board[r][c];
+            if (p && p.type === 'K') {
+              if (p.color === 'w') wK++;
+              else bK++;
+            }
+          }
+        }
+        document.getElementById('white-kings-count').textContent = wK;
+        document.getElementById('black-kings-count').textContent = bK;
+      } else {
+        brawlHud.classList.add('hidden');
+      }
+
+      // Captured Trays
+      document.getElementById('captured-by-white').innerHTML = state.captured.w
+        .map(p => `<span class="opacity-90">${PIECE_SYMBOLS[p.color][p.type]}</span>`).join('');
+      document.getElementById('captured-by-black').innerHTML = state.captured.b
+        .map(p => `<span class="opacity-90">${PIECE_SYMBOLS[p.color][p.type]}</span>`).join('');
+
+      // UNO Panel
+      const unoPanel = document.getElementById('uno-panel');
+      if (state.mods.uno) {
+        unoPanel.classList.remove('hidden');
+        const swatch = document.getElementById('uno-active-swatch');
+        swatch.style.backgroundColor = UNO_HEX[state.unoActiveColor];
+        swatch.textContent = state.unoActiveColor.toUpperCase();
+
+        const typeStr = state.unoLastType ? PIECE_NAMES[state.unoLastType].toUpperCase() : 'ANY PIECE';
+        document.getElementById('uno-last-type').textContent = `Type: ${typeStr}`;
+        document.getElementById('uno-requirement-text').textContent = `Move ${state.unoActiveColor.toUpperCase()} aura or ${typeStr}`;
+      } else {
+        unoPanel.classList.add('hidden');
+      }
+
+      // Wild Picker Banner
+      const wildBanner = document.getElementById('wild-picker-banner');
+      if (state.pendingWild) wildBanner.classList.remove('hidden');
+      else wildBanner.classList.add('hidden');
+
+      // Targeting Banner
+      const targetBanner = document.getElementById('targeting-banner');
+      if (state.targeting) {
+        targetBanner.classList.remove('hidden');
+        if (state.targeting.source === 'card') {
+          if (state.targeting.card.id === 'teleport') {
+            document.getElementById('targeting-text').textContent = state.targeting.step === 1
+              ? '🌀 Quantum Swap: Select FIRST friendly non-King piece...'
+              : '🌀 Quantum Swap: Select SECOND friendly non-King piece...';
+          } else {
+            document.getElementById('targeting-text').textContent = `🎯 ${state.targeting.card.name}: Click a highlighted target tile!`;
+          }
+        } else {
+          document.getElementById('targeting-text').textContent = `⚡ ${state.targeting.hero.activeName}: Click a highlighted target tile!`;
+        }
+      } else {
+        targetBanner.classList.add('hidden');
+      }
+    }
+
+    function renderHands() {
+      const panel = document.getElementById('draw-card-panel');
+      if (!state.mods.drawCard) {
+        panel.classList.add('hidden');
+        return;
+      }
+      panel.classList.remove('hidden');
+
+      const activeHandColor = (state.mode === 'ai') ? 'w' : state.turn;
+      document.getElementById('hand-owner-label').textContent = activeHandColor === 'w' ? "White's Hand" : "Black's Hand";
+
+      const container = document.getElementById('cards-hand-container');
+      container.innerHTML = '';
+
+      const hand = state.hands[activeHandColor];
+      if (hand.length === 0) {
+        container.innerHTML = `<div class="col-span-full text-center text-xs text-slate-500 py-3">No cards in hand. Draw 1 at the start of your next turn!</div>`;
+        return;
+      }
+
+      hand.forEach((card, idx) => {
+        const btn = document.createElement('button');
+        btn.className = `action-card p-2.5 rounded-xl border text-left flex flex-col justify-between ${card.color}`;
+        btn.disabled = (state.mode === 'ai' && state.turn === 'b');
+        btn.onclick = () => playActionCard(idx);
+        btn.innerHTML = `
+          <div>
+            <div class="flex items-center justify-between mb-1">
+              <span class="text-lg">${card.icon}</span>
+              <span class="text-[9px] font-bold uppercase px-1.5 py-0.5 rounded bg-black/40 text-slate-300">CAST</span>
+            </div>
+            <div class="font-arcade font-bold text-xs text-white leading-tight">${card.name}</div>
+          </div>
+          <div class="text-[10px] text-slate-300 mt-1.5 leading-tight">${card.desc}</div>
+        `;
+        container.appendChild(btn);
+      });
+    }
+
+    function renderAnimeInspector() {
+      const panel = document.getElementById('anime-inspector');
+      if (!state.mods.anime) {
+        panel.classList.add('hidden');
+        return;
+      }
+      panel.classList.remove('hidden');
+
+      const content = document.getElementById('anime-card-content');
+      const badge = document.getElementById('anime-cooldown-badge');
+
+      if (!state.selected) {
+        badge.textContent = 'Select Piece';
+        content.innerHTML = `<div class="text-slate-400">Click any piece with an anime emblem on the board to view its character profile and cast its Ultimate!</div>`;
+        return;
+      }
+
+      const { r, c } = state.selected;
+      const piece = state.board[r][c];
+      if (!piece || !piece.anime) {
+        badge.textContent = 'Standard Unit';
+        content.innerHTML = `<div class="text-slate-400">This ${PIECE_NAMES[piece?.type || 'P']} has not awakened an anime spirit. Select a fighter with an emblem!</div>`;
+        return;
+      }
+
+      const hero = piece.anime;
+      const isMine = piece.color === state.turn && !(state.mode === 'ai' && state.turn === 'b');
+      badge.textContent = piece.animeUsed ? 'ULTIMATE USED' : 'ULTIMATE READY';
+
+      content.innerHTML = `
+        <div class="flex items-center gap-2.5 mb-2">
+          <div class="text-2xl w-10 h-10 rounded-xl bg-cyan-500/20 border border-cyan-400/40 flex items-center justify-center">
+            ${hero.badge}
+          </div>
+          <div>
+            <div class="font-arcade font-bold text-sm text-white">${hero.name}</div>
+            <div class="text-[10px] text-cyan-300 font-semibold">${hero.title} (${piece.color === 'w' ? 'White' : 'Black'})</div>
+          </div>
+        </div>
+        <div class="text-[11px] text-slate-300 mb-2 bg-slate-950/70 p-2 rounded-lg border border-slate-800">
+          <span class="text-amber-300 font-bold">Passive:</span> ${hero.passive}
+        </div>
+        <div class="text-[11px] text-slate-300 mb-2.5 bg-slate-950/70 p-2 rounded-lg border border-slate-800">
+          <span class="text-rose-400 font-bold">Ultimate (${hero.activeName}):</span> ${hero.activeDesc}
+        </div>
+        ${isMine && !piece.animeUsed ? `
+          <button onclick="activateAnimeSkill(${r}, ${c})" class="w-full py-2 rounded-xl font-arcade font-bold text-xs uppercase tracking-wider bg-gradient-to-r from-cyan-400 to-purple-500 text-slate-950 hover:brightness-110 transition">
+            ⚡ ACTIVATE ${hero.activeName}
+          </button>
+        ` : ''}
+      `;
+    }
+
+    // Initialize default state on load
+    syncModUI();
+  </script>
+</body>
+</html>
